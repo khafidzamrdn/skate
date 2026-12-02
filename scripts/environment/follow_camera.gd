@@ -23,6 +23,11 @@ extends Camera3D
 @export var touch_orbit_sensitivity := 0.01
 @export var double_tap_msec := 280
 @export var touch_drag_threshold := 14.0
+@export var auto_recenter := true
+@export var auto_recenter_delay := 1.2
+@export var auto_recenter_smooth := 2.2
+@export var auto_recenter_min_speed := 0.7
+@export var auto_recenter_pitch := true
 
 var _target: Node3D
 var _distance := 0.0
@@ -30,6 +35,7 @@ var _pitch := 0.0
 var _orbit_yaw := 0.0
 var _heading := 0.0
 var _has_heading := false
+var _recenter_wait := 0.0
 
 var _mouse_orbit := false
 var _touches: Dictionary = {}
@@ -44,7 +50,30 @@ var _last_tap_pos := Vector2.ZERO
 
 func _ready() -> void:
 	_distance = clampf(follow_distance, min_distance, max_distance)
-	_pitch = _clamped_pitch(deg_to_rad(default_pitch_degrees))
+	_pitch = _default_pitch()
+
+
+func _physics_process(delta: float) -> void:
+	# Semi-dynamic camera: while the board is moving, ease the manual orbit back
+	# to the default behind-the-board view after a short grace period. While the
+	# board is idle the player can keep looking around freely.
+	if not auto_recenter or _is_user_orbiting() or not _can_auto_recenter():
+		_recenter_wait = 0.0
+		return
+
+	_recenter_wait += delta
+	if _recenter_wait < auto_recenter_delay:
+		return
+
+	var t := 1.0 - exp(-auto_recenter_smooth * delta)
+	_orbit_yaw = lerp_angle(_orbit_yaw, 0.0, t)
+	if auto_recenter_pitch:
+		_pitch = lerpf(_pitch, _default_pitch(), t)
+
+	if absf(_orbit_yaw) < 0.001:
+		_orbit_yaw = 0.0
+	if auto_recenter_pitch and absf(_pitch - _default_pitch()) < 0.001:
+		_pitch = _default_pitch()
 
 
 func set_target(target: Node3D) -> void:
@@ -97,6 +126,7 @@ func get_zoom_distance() -> float:
 
 ## Positive yaw rotates the camera counter-clockwise around the target.
 func orbit_by(yaw_delta: float, pitch_delta: float) -> void:
+	_recenter_wait = 0.0
 	_orbit_yaw = wrapf(_orbit_yaw + yaw_delta, -PI, PI)
 	_pitch = _clamped_pitch(_pitch + pitch_delta)
 
@@ -111,8 +141,9 @@ func get_pitch() -> float:
 
 func reset_view() -> void:
 	_orbit_yaw = 0.0
-	_pitch = _clamped_pitch(deg_to_rad(default_pitch_degrees))
+	_pitch = _default_pitch()
 	_distance = clampf(follow_distance, min_distance, max_distance)
+	_recenter_wait = 0.0
 	if is_instance_valid(_target) and _target_is_grounded():
 		_heading = _heading_from_transform(_target.get_global_transform_interpolated())
 		_has_heading = true
@@ -226,6 +257,24 @@ func _target_is_grounded() -> bool:
 	if is_instance_valid(_target) and _target.has_method("is_grounded"):
 		return bool(_target.call("is_grounded"))
 	return true
+
+
+func _is_user_orbiting() -> bool:
+	return _mouse_orbit or _touch_dragging
+
+
+func _can_auto_recenter() -> bool:
+	if not is_instance_valid(_target) or not _target_is_grounded():
+		return false
+	var body := _target as RigidBody3D
+	if body == null:
+		return false
+	var velocity := body.linear_velocity
+	return Vector2(velocity.x, velocity.z).length() >= auto_recenter_min_speed
+
+
+func _default_pitch() -> float:
+	return _clamped_pitch(deg_to_rad(default_pitch_degrees))
 
 
 func _heading_from_transform(target_transform: Transform3D) -> float:

@@ -148,6 +148,32 @@ func _run() -> void:
 		"camera reset restores the default zoom"
 	)
 
+	# --- Camera returns to default while moving ----------------------------
+	camera.reset_view()
+	Input.action_press("push")
+	await _wait_physics(0.8)
+	camera.orbit_by(0.8, 0.2)
+	_check(absf(camera.get_orbit_yaw()) > 0.5, "manual orbit offsets the camera")
+	_check(
+		_flat_speed(board) >= camera.auto_recenter_min_speed,
+		"board moves fast enough for auto-recenter"
+	)
+	await _wait_physics(camera.auto_recenter_delay + 1.2)
+	Input.action_release("push")
+	_check(absf(camera.get_orbit_yaw()) < 0.12, "camera returns behind the board while moving")
+	_check(
+		absf(camera.get_pitch() - deg_to_rad(camera.default_pitch_degrees)) < deg_to_rad(5.0),
+		"camera pitch returns to default while moving"
+	)
+
+	# --- Manual orbit stays while the board is idle ------------------------
+	board.reset_board()
+	await _wait_physics(0.3)
+	camera.reset_view()
+	camera.orbit_by(0.7, 0.0)
+	await _wait_physics(camera.auto_recenter_delay + 1.0)
+	_check(absf(camera.get_orbit_yaw()) > 0.5, "manual orbit stays while the board is idle")
+
 	# --- Airborne tumble keeps its heading ---------------------------------
 	board.reset_board()
 	await _wait_physics(0.25)

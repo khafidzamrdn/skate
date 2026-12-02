@@ -1,5 +1,7 @@
 # Skateboard Simulator — Phase 3
 
+Versi saat ini: **0.4.1**
+
 Prototype game skateboard 3D untuk Android menggunakan **Godot 4** dan **GDScript**.
 Phase 1 membangun karakter, skateboard, dan arena. Phase 2 menambahkan fisika
 gerak, steering, momentum, pengereman, roda berputar, kamera follow, dan kontrol
@@ -20,6 +22,7 @@ Belum ada trik (ollie, kickflip, grind) atau sistem skor.
 - [x] Pose riding dinamis: badan miring saat belok dan menyesuaikan akselerasi.
 - [x] Jatuh natural: board bebas roll/tumble di udara tanpa berubah heading sendiri.
 - [x] Kamera third-person orbit di `_process` dengan transform interpolasi.
+- [x] Kamera semi-dinamis: kembali ke belakang board saat berjalan, tetap bisa diputar saat diam.
 - [x] Zoom kamera (scroll/pinch) dan putar sudut pandang (drag), plus double-tap reset.
 - [x] Input abstraction untuk keyboard dan tombol sentuh.
 - [x] HUD debug: kecepatan, arah, kontak roda, dan rotasi board.
@@ -84,6 +87,10 @@ dikendalikan lewat script agar terasa arcade-realistic:
 - **Kamera** berjalan di `_process` dan membaca transform interpolasi board,
   bukan transform fisika mentah. Heading kamera ikut board saat grounded dan
   dibekukan saat airborne agar tumble tidak memutar layar.
+- **Kamera semi-dinamis**: setelah pemain memutar kamera, tampilan bertahan
+  selama board diam. Saat board berjalan di atas kecepatan minimum, kamera
+  menunggu jeda singkat lalu perlahan kembali ke belakang board dan pitch awal.
+  Zoom yang dipilih pemain tetap dipertahankan.
 - **Reset** mengembalikan board ke titik spawn, menghapus kecepatan, dan
   menyinkronkan ulang kamera.
 
@@ -111,6 +118,11 @@ Parameter kamera ada di `TestArena/Camera3D` (script `FollowCamera`):
 | `default_pitch_degrees` | 26° | Sudut elevasi awal |
 | `min_pitch_degrees` / `max_pitch_degrees` | -8° / 70° | Batas putaran vertikal |
 | `heading_smooth` | 4.0 | Kecepatan kamera mengikuti heading board |
+| `auto_recenter` | true | Aktifkan kembali otomatis saat berjalan |
+| `auto_recenter_delay` | 1.2 s | Jeda sebelum kamera kembali |
+| `auto_recenter_smooth` | 2.2 | Kecepatan kamera kembali ke default |
+| `auto_recenter_min_speed` | 0.7 m/s | Kecepatan minimum untuk recenter |
+| `auto_recenter_pitch` | true | Ikut mengembalikan pitch ke default |
 | `mouse_orbit_sensitivity` | 0.007 | Sensitivitas drag mouse |
 | `touch_orbit_sensitivity` | 0.01 | Sensitivitas geser satu jari |
 
@@ -196,10 +208,12 @@ Test akan keluar dengan kode `1` jika ada yang gagal. Cakupannya:
 - Rider tetap menempel di `SkaterMount`.
 - Zoom kamera berubah, dibatasi min/max, dan reset tampilan mengembalikan default.
 - Orbit kamera mengubah yaw/pitch dan bisa dikembalikan ke belakang board.
+- Kamera kembali otomatis ke belakang board saat berjalan, tetapi orbit manual
+  tetap bertahan saat board diam.
 - Board yang jatuh tidak terkunci roll dan tidak berubah heading sendiri.
 
 Validasi lokal dengan **Godot 4.7.2** (Linux/Termux): import bersih, `gdlint`
-bersih, `gdformat --check` bersih, dan 41/41 smoke check lulus. Hasil numerik
+bersih, `gdformat --check` bersih, dan 46/46 smoke check lulus. Hasil numerik
 utama:
 
 ```text
@@ -251,12 +265,12 @@ Cara membuat rilis:
 
 ```bash
 # versi diambil dari tag, version code diambil dari nomor run Actions
-git tag v0.3.0
-git push origin v0.3.0
+git tag v0.4.1
+git push origin v0.4.1
 ```
 
 Workflow juga bisa dijalankan manual dari tab **Actions → Release → Run
-workflow**, dengan mengisi tag misalnya `v0.3.0`. Langkahnya:
+workflow**, dengan mengisi tag misalnya `v0.4.1`. Langkahnya:
 
 1. Decode keystore dari secret.
 2. Isi konfigurasi signing dan versi ke `export_presets.cfg` hanya di runner.
