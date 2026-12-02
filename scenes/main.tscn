@@ -1,0 +1,46 @@
+[gd_scene load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://scripts/main.gd" id="1_main"]
+[ext_resource type="PackedScene" path="res://scenes/environment/test_arena.tscn" id="2_arena"]
+[ext_resource type="PackedScene" path="res://scenes/characters/skater.tscn" id="3_skater"]
+[ext_resource type="PackedScene" path="res://scenes/skateboard/skateboard.tscn" id="4_board"]
+
+[node name="Main" type="Node3D"]
+script = ExtResource("1_main")
+
+[node name="TestArena" parent="." instance=ExtResource("2_arena")]
+
+[node name="Skateboard" parent="." instance=ExtResource("4_board")]
+position = Vector3(0, 0.11, 0)
+
+[node name="Skater" parent="." instance=ExtResource("3_skater")]
+position = Vector3(0, 0.125, 0)
+rotation_degrees = Vector3(0, -90, 0)
+
+[node name="HUD" type="CanvasLayer" parent="."]
+
+[node name="Title" type="Label" parent="HUD"]
+offset_left = 24.0
+offset_top = 18.0
+offset_right = 760.0
+offset_bottom = 52.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.95, 0.96, 0.98, 1)
+theme_override_colors/font_shadow_color = Color(0, 0, 0, 0.55)
+theme_override_constants/shadow_offset_x = 2
+theme_override_constants/shadow_offset_y = 2
+theme_override_font_sizes/font_size = 22
+text = "SKATEBOARD SIMULATOR — Phase 1 Prototype"
+
+[node name="Hint" type="Label" parent="HUD"]
+offset_left = 24.0
+offset_top = 48.0
+offset_right = 760.0
+offset_bottom = 76.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.82, 0.86, 0.9, 1)
+theme_override_colors/font_shadow_color = Color(0, 0, 0, 0.5)
+theme_override_constants/shadow_offset_x = 1
+theme_override_constants/shadow_offset_y = 1
+theme_override_font_sizes/font_size = 15
+text = "Drag to orbit the camera  •  Scroll to zoom"

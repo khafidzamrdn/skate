@@ -1,0 +1,49 @@
+[gd_scene load_steps=7 format=3]
+
+[ext_resource type="Script" path="res://scripts/environment/orbit_camera.gd" id="1_camera"]
+[ext_resource type="StandardMaterial3D" path="res://materials/concrete_floor.tres" id="2_concrete"]
+
+[sub_resource type="BoxMesh" id="BoxMesh_floor"]
+size = Vector3(30, 0.1, 30)
+
+[sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_sky"]
+sky_top_color = Color(0.3, 0.43, 0.58, 1)
+sky_horizon_color = Color(0.72, 0.79, 0.85, 1)
+sky_curve = 0.12
+ground_bottom_color = Color(0.09, 0.1, 0.12, 1)
+ground_horizon_color = Color(0.72, 0.79, 0.85, 1)
+sun_angle_max = 18.0
+sun_curve = 0.18
+
+[sub_resource type="Sky" id="Sky_arena"]
+sky_material = SubResource("ProceduralSkyMaterial_sky")
+
+[sub_resource type="Environment" id="Environment_arena"]
+background_mode = 2
+sky = SubResource("Sky_arena")
+ambient_light_source = 3
+ambient_light_energy = 0.5
+tonemap_mode = 3
+
+[node name="TestArena" type="Node3D"]
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_arena")
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+rotation_degrees = Vector3(-52, -38, 0)
+light_color = Color(1, 0.95, 0.88, 1)
+light_energy = 1.2
+shadow_enabled = true
+directional_shadow_max_distance = 20.0
+
+[node name="Floor" type="MeshInstance3D" parent="."]
+position = Vector3(0, -0.05, 0)
+mesh = SubResource("BoxMesh_floor")
+material_override = ExtResource("2_concrete")
+
+[node name="Camera3D" type="Camera3D" parent="."]
+position = Vector3(2.2, 2, -3.2)
+current = true
+fov = 55.0
+script = ExtResource("1_camera")
