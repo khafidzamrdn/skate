@@ -10,6 +10,11 @@ export_credentials.cfg
 *.pck
 *.zip
 
+# Android signing material (never commit)
+*.keystore
+*.jks
+.ci-release.keystore
+
 # Imported/translated artifacts
 *.translation
 

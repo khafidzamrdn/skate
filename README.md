@@ -201,6 +201,42 @@ Package name: `com.khafidzamrdn.skate`.
 Project memakai renderer `mobile`, orientasi landscape, MSAA 2×, collision shape
 sederhana, dan update HUD debug 10×/detik agar ringan di perangkat menengah.
 
+## Rilis Android bertanda tangan
+
+APK rilis resmi dibuat oleh `.github/workflows/release.yml`, ditandatangani
+dengan release keystore, lalu ditempel ke **GitHub Releases**. Karena selalu
+memakai key yang sama, versi baru bisa dipasang sebagai update tanpa uninstall.
+
+Cara membuat rilis:
+
+```bash
+# versi diambil dari tag, version code diambil dari nomor run Actions
+git tag v0.3.0
+git push origin v0.3.0
+```
+
+Workflow juga bisa dijalankan manual dari tab **Actions → Release → Run
+workflow**, dengan mengisi tag misalnya `v0.3.0`. Langkahnya:
+
+1. Decode keystore dari secret.
+2. Isi konfigurasi signing dan versi ke `export_presets.cfg` hanya di runner.
+3. Import, jalankan smoke test, lalu export APK release.
+4. Verifikasi signature dengan `apksigner` dan package dengan `aapt`.
+5. Upload artifact dan publish GitHub Release.
+
+Secret repository yang dipakai:
+
+| Secret | Isi |
+| --- | --- |
+| `ANDROID_KEYSTORE_BASE64` | Keystore release yang di-encode base64 |
+| `ANDROID_KEY_ALIAS` | Alias key, saat ini `skate-release` |
+| `ANDROID_KEYSTORE_PASSWORD` | Password keystore/key |
+
+Keystore dan password **tidak pernah masuk repository**. Backup lokal ada di
+`~/.config/skate-release/` (keystore, password, dan catatan). Simpan backup itu
+di tempat aman: kalau keystore hilang, update dengan package name yang sama
+tidak bisa ditimpa di perangkat.
+
 ## Batasan Phase 3
 
 - Belum ada ollie, kickflip, grind, atau skor.
