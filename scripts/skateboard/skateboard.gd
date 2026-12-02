@@ -1,7 +1,7 @@
 class_name Skateboard
 extends RigidBody3D
 
-## Phase 3: simple arcade-realistic skateboard physics.
+## Phase 4: simple arcade-realistic skateboard physics.
 ## Uses RigidBody3D for gravity/collision while applying controlled forces for
 ## push, brake, steering, and ground friction. Four wheel rays detect contact.
 
@@ -25,6 +25,10 @@ const UPRIGHT_DAMPING := 0.35
 @export var reverse_max_speed := 2.5
 @export var air_angular_damp := 0.08
 @export var landing_spin_absorb := 0.45
+## Upward impulse for a grounded ollie. Mass is 4 kg, so 15 N·s ≈ 3.7 m/s.
+@export var ollie_impulse := 15.0
+## Angular impulse used for one airborne kickflip around the deck's long axis.
+@export var flip_torque_impulse := 0.22
 
 var input_push := 0.0
 var input_brake := 0.0
@@ -38,6 +42,9 @@ var _wheel_spin := 0.0
 var _current_speed := 0.0
 var _debug_accum := 0.0
 var _spawn_transform := Transform3D.IDENTITY
+var _trick_pressed := false
+var _trick_held := false
+var _flip_available := true
 
 @onready var wheels: Array[Node3D] = [
 	$Wheels/WheelFrontLeft as Node3D,
@@ -58,6 +65,12 @@ func _ready() -> void:
 	# Roll must stay free so the board can tumble naturally while airborne.
 	axis_lock_angular_z = false
 	angular_damp = 5.0
+	# Maps expose a spawn marker in the "board_spawn" group. Falling back to the
+	# transform placed in the scene keeps standalone test scenes working.
+	var spawn := get_tree().get_first_node_in_group("board_spawn") as Node3D
+	if spawn != null:
+		global_transform = spawn.global_transform
+		reset_physics_interpolation()
 	_spawn_transform = global_transform
 
 
@@ -93,6 +106,9 @@ func reset_board() -> void:
 	_grounded_wheels = 0
 	_ground_normal = Vector3.UP
 	_debug_accum = 0.0
+	_trick_pressed = false
+	_trick_held = false
+	_flip_available = true
 	set_wheel_spin(0.0)
 	reset_physics_interpolation()
 	board_reset.emit()
@@ -136,6 +152,9 @@ func get_debug_data() -> Dictionary:
 func _physics_process(delta: float) -> void:
 	_read_input()
 	_update_ground_contact()
+	if _grounded:
+		_flip_available = true
+	_apply_trick()
 
 	var forward := -global_transform.basis.z
 	forward.y = 0.0
@@ -181,6 +200,35 @@ func _read_input() -> void:
 	input_push = Input.get_action_strength("push")
 	input_brake = Input.get_action_strength("brake")
 	input_steer = Input.get_action_strength("steer_left") - Input.get_action_strength("steer_right")
+	var trick_down := Input.is_action_pressed("trick")
+	if trick_down and not _trick_held:
+		_trick_pressed = true
+	_trick_held = trick_down
+
+
+## Minimal trick system: Space/HUD button pops an ollie while grounded and
+## starts a single kickflip while airborne. Grinds and scoring come later.
+func _apply_trick() -> void:
+	if not _trick_pressed:
+		return
+	_trick_pressed = false
+
+	if _grounded:
+		var jump_normal := _ground_normal
+		if jump_normal.length_squared() < 0.0001:
+			jump_normal = Vector3.UP
+		jump_normal = jump_normal.normalized()
+		sleeping = false
+		apply_central_impulse(jump_normal * ollie_impulse)
+		# Let the airborne branch take over this same frame so ground friction
+		# and steering do not cancel the pop.
+		_grounded = false
+		_grounded_wheels = 0
+		_was_grounded = false
+	elif _flip_available:
+		_flip_available = false
+		var long_axis := global_transform.basis.z.normalized()
+		apply_torque_impulse(long_axis * flip_torque_impulse)
 
 
 func _update_ground_contact() -> void:

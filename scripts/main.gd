@@ -1,7 +1,7 @@
 extends Node3D
 
-## Phase 3 entry point: wires camera, debug HUD, touch controls, skater lean,
-## reset, and pause handling.
+## Phase 4 entry point: wires camera, debug HUD, touch controls, skater lean,
+## reset, pause, and the trick button.
 
 @onready var camera: SkateCameraRig = $CameraRig
 @onready var skateboard: Skateboard = $Skateboard
@@ -13,6 +13,7 @@ extends Node3D
 @onready var brake_button: Button = $HUD/Controls/BrakeButton
 @onready var left_button: Button = $HUD/Controls/LeftButton
 @onready var right_button: Button = $HUD/Controls/RightButton
+@onready var trick_button: Button = $HUD/Controls/TrickButton
 @onready var reset_button: Button = $HUD/Controls/ResetButton
 @onready var pause_button: Button = $HUD/Controls/PauseButton
 
@@ -23,6 +24,7 @@ func _ready() -> void:
 	_bind_button(brake_button, "brake")
 	_bind_button(left_button, "steer_left")
 	_bind_button(right_button, "steer_right")
+	_bind_button(trick_button, "trick")
 	reset_button.pressed.connect(_reset_board)
 	pause_button.pressed.connect(_toggle_pause)
 	skateboard.debug_updated.connect(_on_debug_updated)
@@ -62,7 +64,7 @@ func _toggle_pause() -> void:
 func _set_paused(paused: bool) -> void:
 	get_tree().paused = paused
 	if paused:
-		for action in ["push", "brake", "steer_left", "steer_right"]:
+		for action in ["push", "brake", "steer_left", "steer_right", "trick"]:
 			Input.action_release(action)
 	pause_label.visible = paused
 	pause_button.text = "RESUME" if paused else "PAUSE"

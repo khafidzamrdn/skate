@@ -91,6 +91,7 @@ var _shake_trauma := 0.0
 var _was_grounded := true
 var _last_air_vertical_speed := 0.0
 var _pcam_ready := false
+var _needs_snap := false
 
 var _mouse_orbit := false
 var _touches: Dictionary = {}
@@ -116,6 +117,9 @@ func _ready() -> void:
 	await get_tree().process_frame
 	_pcam_ready = true
 	_apply_orbit()
+	# A map spawn can be far from the scene origin. Snap once Phantom's
+	# third-person cast exists so the view does not fly in from the origin.
+	_needs_snap = true
 
 
 ## Assigns the node the camera should follow. Called by the main scene after
@@ -131,11 +135,15 @@ func set_target(target: Node3D) -> void:
 	_was_grounded = _target_is_grounded()
 	_last_air_vertical_speed = 0.0
 	reset_view()
+	_needs_snap = true
 
 
 func _process(delta: float) -> void:
 	if not is_instance_valid(_target):
 		return
+
+	if _needs_snap and _snap_follow_state():
+		_needs_snap = false
 
 	_update_speed_distance(delta)
 	_update_landing(delta)
@@ -160,10 +168,26 @@ func snap_to_target() -> void:
 	_landing_recovery = 0.0
 	_effective_distance = _distance
 	_pcam.set_spring_length(_effective_distance)
+	_needs_snap = not _snap_follow_state()
+
+
+## Places Phantom's third-person cast (and therefore the camera) directly at the
+## target. `teleport_position()` in this addon version relies on an internal
+## value that is only filled after a follow update, so drive the cast instead.
+func _snap_follow_state() -> bool:
+	if not _pcam_ready or not is_instance_valid(_target):
+		return false
+	if not bool(_pcam.get("_has_third_person_raycaster")):
+		return false
 	_apply_orbit()
-	if _pcam_ready:
-		_pcam.teleport_position()
+	var follow_position := _target.global_position + Vector3(0.0, follow_height, 0.0)
+	_pcam.set("_follow_velocity_ref", Vector3.ZERO)
+	_pcam.call("_reset_follow_lookahead")
+	_pcam.call("_reset_look_at_lookahead")
+	_pcam.call("_set_third_person_camera", follow_position)
+	_camera.global_transform = _pcam.get_transform_output()
 	_camera.reset_physics_interpolation()
+	return true
 
 
 ## Positive values zoom out, negative values zoom in.

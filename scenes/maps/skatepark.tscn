@@ -1,0 +1,47 @@
+[gd_scene load_steps=7 format=3]
+
+[ext_resource type="Script" path="res://scripts/map/skatepark_map.gd" id="1_map"]
+[ext_resource type="PackedScene" path="res://assets/maps/bowlpark.glb" id="2_bowl"]
+[ext_resource type="PackedScene" path="res://assets/maps/warehouse.glb" id="3_street"]
+
+[sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_sky"]
+sky_top_color = Color(0.3, 0.43, 0.58, 1)
+sky_horizon_color = Color(0.72, 0.79, 0.85, 1)
+sky_curve = 0.12
+ground_bottom_color = Color(0.09, 0.1, 0.12, 1)
+ground_horizon_color = Color(0.72, 0.79, 0.85, 1)
+sun_angle_max = 18.0
+sun_curve = 0.18
+
+[sub_resource type="Sky" id="Sky_skatepark"]
+sky_material = SubResource("ProceduralSkyMaterial_sky")
+
+[sub_resource type="Environment" id="Environment_skatepark"]
+background_mode = 2
+sky = SubResource("Sky_skatepark")
+ambient_light_source = 3
+ambient_light_energy = 0.5
+tonemap_mode = 3
+
+[node name="Skatepark" type="Node3D"]
+script = ExtResource("1_map")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_skatepark")
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+rotation_degrees = Vector3(-52, -38, 0)
+light_color = Color(1, 0.95, 0.88, 1)
+light_energy = 1.2
+shadow_enabled = true
+directional_shadow_max_distance = 90.0
+
+[node name="BowlparkZone" parent="." instance=ExtResource("2_bowl")]
+position = Vector3(-27, 0, -3)
+
+[node name="StreetZone" parent="." instance=ExtResource("3_street")]
+position = Vector3(30, 0.02, 0)
+
+[node name="SpawnPoint" type="Marker3D" parent="." groups=["board_spawn"]]
+position = Vector3(2.5, 0.12, -38)
+rotation_degrees = Vector3(0, 180, 0)

@@ -8,8 +8,8 @@ extends SceneTree
 ## Exits with code 1 when any check fails, so CI can block a broken build.
 
 const EXPECTED_RAY_COUNT := 4
-const SPAWN_POSITION := Vector3(0.0, 0.12, 0.0)
 
+var _spawn_position := Vector3(0.0, 0.12, 0.0)
 var _checks := 0
 var _failures: Array[String] = []
 var _landing_events := 0
@@ -59,13 +59,35 @@ func _run() -> void:
 	_check(pcam.shape != null, "camera collision shape is assigned")
 	_check(pcam.follow_lookahead and pcam.look_at_lookahead, "momentum look-ahead is enabled")
 
+	# --- Modular skatepark map --------------------------------------------
+	var skatepark := main.get_node_or_null("Skatepark") as SkateparkMap
+	_check(skatepark != null, "skatepark map exists")
+	if skatepark != null:
+		var spawn_point := skatepark.get_node_or_null("SpawnPoint") as Marker3D
+		_check(spawn_point != null, "map exposes a spawn point")
+		if spawn_point != null:
+			_check(spawn_point.is_in_group("board_spawn"), "spawn point is in board_spawn group")
+		_spawn_position = skatepark.get_spawn_transform().origin
+		_check(skatepark.has_zone("BowlparkZone"), "bowlpark zone is present")
+		_check(skatepark.has_zone("StreetZone"), "street zone is present")
+		_check(
+			skatepark.collider_count >= 40,
+			"imported zones generate trimesh colliders (%d)" % skatepark.collider_count
+		)
+		_check(
+			skatepark.rail_count >= 15,
+			"imported rail paths generate decorative rails (%d)" % skatepark.rail_count
+		)
+		_check(skatepark.get_node_or_null("Plaza") != null, "generated plaza exists")
+		_check(skatepark.get_node_or_null("Features") != null, "generated park features exist")
+
 	# --- Spawn and four-wheel ground detection -----------------------------
 	var rays := board.get_ground_rays()
 	_check(rays.size() == EXPECTED_RAY_COUNT, "board has four ground rays")
 	_check(board.is_grounded(), "board is grounded after settling")
 	_check(board.get_grounded_wheels() == EXPECTED_RAY_COUNT, "all four wheel rays hit the floor")
 	_check(
-		board.global_position.distance_to(SPAWN_POSITION) < 0.15, "board starts on its spawn point"
+		board.global_position.distance_to(_spawn_position) < 0.15, "board starts on its spawn point"
 	)
 	_check_approx(board.get_ground_normal().y, 1.0, 0.08, "flat ground normal points up")
 	_check(_camera_distance(board, camera) < 8.0, "camera follows from a sane distance")
@@ -78,7 +100,10 @@ func _run() -> void:
 		"rider is visible from the camera",
 	)
 	var rest_offset := camera.get_camera().global_position - board.global_position
-	_check(rest_offset.z > 0.5, "camera sits behind the board at rest")
+	var spawn_forward := -board.global_transform.basis.z
+	spawn_forward.y = 0.0
+	spawn_forward = spawn_forward.normalized()
+	_check(rest_offset.dot(-spawn_forward) > 0.5, "camera sits behind the board at rest")
 
 	# --- Push builds forward momentum --------------------------------------
 	Input.action_press("push")
@@ -117,7 +142,8 @@ func _run() -> void:
 	board.reset_board()
 	await _wait_physics(0.3)
 	_check(
-		board.global_position.distance_to(SPAWN_POSITION) < 0.15, "reset returns the board to spawn"
+		board.global_position.distance_to(_spawn_position) < 0.15,
+		"reset returns the board to spawn"
 	)
 	_check(_flat_speed(board) < 0.2, "reset clears linear velocity")
 	_check(board.angular_velocity.length() < 0.2, "reset clears angular velocity")
@@ -358,7 +384,11 @@ func _run() -> void:
 	wall_shape.shape = wall_box
 	wall.add_child(wall_shape)
 	main.add_child(wall)
-	wall.global_position = board.global_position + Vector3(0.0, 1.5, 2.4)
+	var camera_side := camera.get_camera().global_position - board.global_position
+	camera_side.y = 0.0
+	if camera_side.length_squared() < 0.001:
+		camera_side = Vector3.BACK
+	wall.global_position = board.global_position + camera_side.normalized() * 2.4 + Vector3.UP * 1.5
 	await _wait_physics(0.6)
 	var blocked_distance := _camera_distance(board, camera)
 	_check(
@@ -400,6 +430,38 @@ func _run() -> void:
 	await _wait_physics(0.2)
 	var up_after_roll := board.global_transform.basis.y
 	_check(up_before_roll.angle_to(up_after_roll) > 0.15, "airborne board can roll freely")
+
+	# --- Ollie and kickflip -------------------------------------------------
+	board.reset_board()
+	await _wait_physics(0.6)
+	camera.reset_view()
+	await _wait_physics(0.2)
+	var ollie_ground_y := board.global_position.y
+	Input.action_press("trick")
+	await _wait_physics(0.1)
+	Input.action_release("trick")
+	await _wait_physics(0.05)
+	var ollie_y := board.global_position.y
+	_check(not board.is_grounded(), "ollie leaves the ground")
+	_check(
+		ollie_y > ollie_ground_y + 0.2,
+		"ollie gains height (%.2f -> %.2f)" % [ollie_ground_y, ollie_y],
+	)
+
+	var long_axis := board.global_transform.basis.z.normalized()
+	var up_before_flip := board.global_transform.basis.y
+	Input.action_press("trick")
+	await _wait_physics(0.08)
+	Input.action_release("trick")
+	await _wait_physics(0.16)
+	var up_after_flip := board.global_transform.basis.y
+	_check(
+		absf(board.angular_velocity.dot(long_axis)) > 1.0,
+		"airborne trick starts a flip spin (%.2f rad/s)" % board.angular_velocity.dot(long_axis),
+	)
+	_check(up_before_flip.angle_to(up_after_flip) > 0.2, "airborne trick rolls the deck")
+	board.reset_board()
+	await _wait_physics(0.3)
 
 	_finish()
 

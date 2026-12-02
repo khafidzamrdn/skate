@@ -1,7 +1,7 @@
 [gd_scene load_steps=6 format=3]
 
 [ext_resource type="Script" path="res://scripts/main.gd" id="1_main"]
-[ext_resource type="PackedScene" path="res://scenes/environment/test_arena.tscn" id="2_arena"]
+[ext_resource type="PackedScene" path="res://scenes/maps/skatepark.tscn" id="2_arena"]
 [ext_resource type="PackedScene" path="res://scenes/characters/skater.tscn" id="3_skater"]
 [ext_resource type="PackedScene" path="res://scenes/skateboard/skateboard.tscn" id="4_board"]
 [ext_resource type="PackedScene" path="res://scenes/camera/skate_camera_rig.tscn" id="5_camera"]
@@ -10,7 +10,7 @@
 process_mode = 3
 script = ExtResource("1_main")
 
-[node name="TestArena" parent="." instance=ExtResource("2_arena")]
+[node name="Skatepark" parent="." instance=ExtResource("2_arena")]
 process_mode = 1
 
 [node name="Skateboard" parent="." instance=ExtResource("4_board")]
@@ -36,7 +36,7 @@ theme_override_colors/font_shadow_color = Color(0, 0, 0, 0.55)
 theme_override_constants/shadow_offset_x = 2
 theme_override_constants/shadow_offset_y = 2
 theme_override_font_sizes/font_size = 22
-text = "SKATEBOARD SIMULATOR — Phase 3 Prototype"
+text = "SKATEBOARD SIMULATOR — Sunset Plaza"
 
 [node name="Hint" type="Label" parent="HUD"]
 offset_left = 24.0
@@ -49,7 +49,7 @@ theme_override_colors/font_shadow_color = Color(0, 0, 0, 0.5)
 theme_override_constants/shadow_offset_x = 1
 theme_override_constants/shadow_offset_y = 1
 theme_override_font_sizes/font_size = 14
-text = "W/Up: Push  •  S/Down: Brake  •  A/D: Steer  •  Drag: Orbit  •  Wheel/Pinch: Zoom  •  Double-tap: Reset view  •  R: Reset  •  Esc/P: Pause"
+text = "W/Up: Push  •  S/Down: Brake  •  A/D: Steer  •  Space: Ollie/Flip  •  Drag: Orbit  •  Wheel/Pinch: Zoom  •  Double-tap: Reset view  •  R: Reset  •  Esc/P: Pause"
 
 [node name="DebugLabel" type="Label" parent="HUD"]
 offset_left = 24.0
@@ -150,6 +150,22 @@ offset_bottom = 66.0
 grow_horizontal = 0
 focus_mode = 0
 text = "PAUSE"
+
+[node name="TrickButton" type="Button" parent="HUD/Controls"]
+layout_mode = 1
+anchors_preset = 3
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -450.0
+offset_top = -150.0
+offset_right = -330.0
+offset_bottom = -60.0
+grow_horizontal = 0
+grow_vertical = 0
+focus_mode = 0
+text = "OLLIE"
 
 [node name="BrakeButton" type="Button" parent="HUD/Controls"]
 layout_mode = 1
