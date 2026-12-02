@@ -1,0 +1,56 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  GODOT_VERSION: 4.7.2
+
+jobs:
+  android:
+    name: Test and build Android debug APK
+    runs-on: ubuntu-24.04
+    container:
+      image: barichello/godot-ci:4.7.2
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Prepare Godot templates and Android SDK settings
+        run: |
+          mkdir -p ~/.config/godot
+          mkdir -p ~/.local/share/godot/export_templates
+          cp -a /root/.config/godot/. ~/.config/godot/
+          cp -a "/root/.local/share/godot/export_templates/${GODOT_VERSION}.stable" \
+            ~/.local/share/godot/export_templates/
+          test -d ~/.local/share/godot/export_templates/${GODOT_VERSION}.stable
+          test -f /root/debug.keystore
+
+      - name: Import project
+        run: godot --headless --path . --import
+
+      - name: Run headless smoke tests
+        run: godot --headless --path . --script res://tests/smoke_test.gd
+
+      - name: Export Android debug APK
+        run: |
+          mkdir -p build
+          EXPORT_DIR="$(readlink -f build)"
+          godot --headless --verbose --path . --export-debug "Android" \
+            "$EXPORT_DIR/skateboard-debug.apk"
+          test -f build/skateboard-debug.apk
+          ls -lh build
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: skateboard-android-debug
+          path: build/skateboard-debug.apk
+          if-no-files-found: error
+          retention-days: 14

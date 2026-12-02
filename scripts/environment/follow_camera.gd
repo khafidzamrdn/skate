@@ -1,8 +1,8 @@
 class_name FollowCamera
 extends Camera3D
 
-## Smooth third-person follow camera for Phase 2. The camera trails behind the
-## skateboard's movement direction while keeping a stable, readable view.
+## Smooth third-person follow camera. Runs in `_process` and samples the
+## board's interpolated transform so the view stays smooth on 60 Hz physics.
 
 @export var follow_distance := 4.6
 @export var follow_height := 2.1
@@ -18,23 +18,36 @@ func set_target(target: Node3D) -> void:
 	_target = target
 
 
-func _physics_process(delta: float) -> void:
+func _process(delta: float) -> void:
 	if not is_instance_valid(_target):
 		return
 
-	var target_basis := _target.global_transform.basis
+	var target_transform := _target.get_global_transform_interpolated()
+	var desired := _desired_transform(target_transform)
+	var pos_t := 1.0 - exp(-position_smooth * delta)
+	global_position = global_position.lerp(desired.origin, pos_t)
+
+	var rot_t := 1.0 - exp(-rotation_smooth * delta)
+	global_transform = global_transform.interpolate_with(desired, rot_t)
+
+
+## Places the camera directly behind the target without smoothing. Used after
+## the board is reset so the camera does not fly across the arena.
+func snap_to_target() -> void:
+	if not is_instance_valid(_target):
+		return
+	global_transform = _desired_transform(_target.get_global_transform_interpolated())
+
+
+func _desired_transform(target_transform: Transform3D) -> Transform3D:
+	var target_basis := target_transform.basis
 	var back_dir := target_basis.z
 	back_dir.y = 0.0
 	if back_dir.length_squared() < 0.0001:
 		back_dir = Vector3.BACK
 	back_dir = back_dir.normalized()
 
-	var target_pos := _target.global_position
+	var target_pos := target_transform.origin
 	var desired_pos := target_pos + back_dir * follow_distance + Vector3.UP * follow_height
-	var pos_t := 1.0 - exp(-position_smooth * delta)
-	global_position = global_position.lerp(desired_pos, pos_t)
-
 	var look_target := target_pos - back_dir * look_ahead + Vector3.UP * look_height
-	var desired_transform := global_transform.looking_at(look_target, Vector3.UP)
-	var rot_t := 1.0 - exp(-rotation_smooth * delta)
-	global_transform = global_transform.interpolate_with(desired_transform, rot_t)
+	return Transform3D(Basis.IDENTITY, desired_pos).looking_at(look_target, Vector3.UP)

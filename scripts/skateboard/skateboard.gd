@@ -1,14 +1,16 @@
 class_name Skateboard
 extends RigidBody3D
 
-## Phase 2: simple arcade-realistic skateboard physics.
+## Phase 3: simple arcade-realistic skateboard physics.
 ## Uses RigidBody3D for gravity/collision while applying controlled forces for
-## push, brake, steering, and ground friction.
+## push, brake, steering, and ground friction. Four wheel rays detect contact.
 
 signal debug_updated(data: Dictionary)
+signal board_reset
 
 const WHEEL_RADIUS := 0.035
 const DEBUG_EMIT_INTERVAL := 0.1
+const MIN_GROUNDED_WHEELS := 2
 
 @export var push_force := 34.0
 @export var brake_force := 42.0
@@ -26,9 +28,12 @@ var input_brake := 0.0
 var input_steer := 0.0
 
 var _grounded := false
+var _grounded_wheels := 0
+var _ground_normal := Vector3.UP
 var _wheel_spin := 0.0
 var _current_speed := 0.0
 var _debug_accum := 0.0
+var _spawn_transform := Transform3D.IDENTITY
 
 @onready var wheels: Array[Node3D] = [
 	$Wheels/WheelFrontLeft as Node3D,
@@ -36,17 +41,55 @@ var _debug_accum := 0.0
 	$Wheels/WheelBackLeft as Node3D,
 	$Wheels/WheelBackRight as Node3D,
 ]
-@onready var ground_ray: RayCast3D = $GroundRay
+@onready var ground_rays: Array[RayCast3D] = [
+	$GroundRays/FrontLeft as RayCast3D,
+	$GroundRays/FrontRight as RayCast3D,
+	$GroundRays/BackLeft as RayCast3D,
+	$GroundRays/BackRight as RayCast3D,
+]
 @onready var skater_mount: Marker3D = $SkaterMount
 
 
 func _ready() -> void:
 	axis_lock_angular_z = true
 	angular_damp = 5.0
+	_spawn_transform = global_transform
 
 
 func get_wheels() -> Array[Node3D]:
 	return wheels
+
+
+func get_ground_rays() -> Array[RayCast3D]:
+	return ground_rays
+
+
+func get_grounded_wheels() -> int:
+	return _grounded_wheels
+
+
+func is_grounded() -> bool:
+	return _grounded
+
+
+func get_ground_normal() -> Vector3:
+	return _ground_normal
+
+
+## Teleports the board back to its spawn point and clears all movement.
+func reset_board() -> void:
+	global_transform = _spawn_transform
+	linear_velocity = Vector3.ZERO
+	angular_velocity = Vector3.ZERO
+	sleeping = false
+	_current_speed = 0.0
+	_grounded = false
+	_grounded_wheels = 0
+	_ground_normal = Vector3.UP
+	_debug_accum = 0.0
+	set_wheel_spin(0.0)
+	reset_physics_interpolation()
+	board_reset.emit()
 
 
 func set_wheel_spin(angle_radians: float) -> void:
@@ -78,6 +121,7 @@ func get_debug_data() -> Dictionary:
 		"speed_kmh": flat_vel.length() * 3.6,
 		"direction": move_label,
 		"grounded": _grounded,
+		"grounded_wheels": _grounded_wheels,
 		"rotation_y": wrapf(rad_to_deg(rotation.y), -180.0, 180.0),
 		"velocity": flat_vel,
 	}
@@ -85,7 +129,7 @@ func get_debug_data() -> Dictionary:
 
 func _physics_process(delta: float) -> void:
 	_read_input()
-	_grounded = ground_ray.is_colliding()
+	_update_ground_contact()
 
 	var forward := -global_transform.basis.z
 	forward.y = 0.0
@@ -125,6 +169,23 @@ func _read_input() -> void:
 	input_push = Input.get_action_strength("push")
 	input_brake = Input.get_action_strength("brake")
 	input_steer = Input.get_action_strength("steer_left") - Input.get_action_strength("steer_right")
+
+
+func _update_ground_contact() -> void:
+	# One ray per wheel keeps contact detection stable on ramps and arena edges.
+	var hits := 0
+	var normal_sum := Vector3.ZERO
+	for ray in ground_rays:
+		ray.force_raycast_update()
+		if ray.is_colliding():
+			hits += 1
+			normal_sum += ray.get_collision_normal()
+	_grounded_wheels = hits
+	_grounded = hits >= MIN_GROUNDED_WHEELS
+	if hits > 0 and normal_sum.length_squared() > 0.0001:
+		_ground_normal = normal_sum.normalized()
+	else:
+		_ground_normal = Vector3.UP
 
 
 func _apply_drive(forward: Vector3, forward_speed: float) -> void:

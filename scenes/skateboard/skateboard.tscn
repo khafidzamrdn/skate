@@ -63,9 +63,26 @@ script = ExtResource("1_script")
 position = Vector3(0, -0.045, 0)
 shape = SubResource("BoxShape3D_body")
 
-[node name="GroundRay" type="RayCast3D" parent="."]
-position = Vector3(0, -0.02, 0)
-target_position = Vector3(0, -0.16, 0)
+[node name="GroundRays" type="Node3D" parent="."]
+
+[node name="FrontLeft" type="RayCast3D" parent="GroundRays"]
+position = Vector3(-0.107, -0.02, -0.21)
+target_position = Vector3(0, -0.19, 0)
+enabled = true
+
+[node name="FrontRight" type="RayCast3D" parent="GroundRays"]
+position = Vector3(0.107, -0.02, -0.21)
+target_position = Vector3(0, -0.19, 0)
+enabled = true
+
+[node name="BackLeft" type="RayCast3D" parent="GroundRays"]
+position = Vector3(-0.107, -0.02, 0.21)
+target_position = Vector3(0, -0.19, 0)
+enabled = true
+
+[node name="BackRight" type="RayCast3D" parent="GroundRays"]
+position = Vector3(0.107, -0.02, 0.21)
+target_position = Vector3(0, -0.19, 0)
 enabled = true
 
 [node name="SkaterMount" type="Marker3D" parent="."]

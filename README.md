@@ -1,13 +1,14 @@
-# Skateboard Simulator — Phase 2
+# Skateboard Simulator — Phase 3
 
 Prototype game skateboard 3D untuk Android menggunakan **Godot 4** dan **GDScript**.
 Phase 1 membangun karakter, skateboard, dan arena. Phase 2 menambahkan fisika
 gerak, steering, momentum, pengereman, roda berputar, kamera follow, dan kontrol
-layar sentuh.
+layar sentuh. Phase 3 menambahkan deteksi tanah empat roda, physics interpolation,
+reset, pause, serta pipeline build APK di GitHub Actions.
 
 Belum ada trik (ollie, kickflip, grind) atau sistem skor.
 
-## Status Phase 2
+## Status Phase 3
 
 - [x] Skateboard `RigidBody3D` dengan dorongan, pengereman, dan batas kecepatan.
 - [x] Momentum dan gesekan: board melambat bertahap saat input dilepas.
@@ -16,10 +17,15 @@ Belum ada trik (ollie, kickflip, grind) atau sistem skor.
 - [x] Empat roda berputar sesuai jarak tempuh, tetap menempel di truck.
 - [x] Karakter terkunci di atas deck dan ikut orientasi board.
 - [x] Pose riding dinamis: badan miring saat belok dan menyesuaikan akselerasi.
-- [x] Kamera third-person follow yang halus tanpa getaran.
+- [x] Kamera third-person follow di `_process` dengan transform interpolasi.
 - [x] Input abstraction untuk keyboard dan tombol sentuh.
-- [x] HUD debug: kecepatan, arah, grounded, dan rotasi board.
-- [x] Arena diperluas 60×60 m dengan ramp landai dan curb pembatas.
+- [x] HUD debug: kecepatan, arah, kontak roda, dan rotasi board.
+- [x] Arena 60×60 m dengan ramp landai dan curb pembatas.
+- [x] Deteksi tanah satu ray per roda; board dianggap grounded saat ≥ 2 roda kena.
+- [x] Physics interpolation dan timestep tetap 60 Hz agar gerak tidak bergetar.
+- [x] Tombol/keyboard reset dan pause, plus overlay pause.
+- [x] Smoke test headless yang otomatis gagal jika ada regresi.
+- [x] Workflow GitHub Actions untuk test dan export APK debug Android.
 
 ## Kontrol
 
@@ -29,12 +35,14 @@ Belum ada trik (ollie, kickflip, grind) atau sistem skor.
 | Brake / mundur | `S` atau `↓` | tombol **BRAKE** |
 | Belok kiri | `A` atau `←` | tombol **LEFT** |
 | Belok kanan | `D` atau `→` | tombol **RIGHT** |
+| Reset board | `R` | tombol **RESET** |
+| Pause / resume | `Esc` atau `P` | tombol **PAUSE** |
 
 Tahan **BRAKE** saat board hampir diam untuk bergerak mundur (maks. 2,5 m/s).
 
 ## Menjalankan Prototype
 
-1. Pasang **Godot 4.3 atau lebih baru**.
+1. Pasang **Godot 4.7.2** (versi yang dipakai CI) atau versi 4.x yang kompatibel.
 2. Buka `project.godot`, lalu tekan **F5**.
 3. Alternatif dari terminal:
 
@@ -54,8 +62,17 @@ dikendalikan lewat script agar terasa arcade-realistic:
   kecepatan hampir nol.
 - **Steering** memakai torsi Y yang skala dengan kecepatan; yaw rate dibatasi
   agar tidak berputar liar.
+- **Deteksi tanah** memakai empat `RayCast3D`, satu di bawah tiap roda. Board
+  dianggap grounded jika minimal dua roda menyentuh permukaan; ini lebih stabil
+  di tepi ramp dibanding satu ray di tengah board.
 - **Stabilizer** menjaga board tetap tegak tanpa menghilangkan kemiringan ramp.
 - **Roda** hanya visual: rotasi dihitung dari kecepatan maju / radius roda.
+- **Physics interpolation** aktif dengan timestep tetap 60 Hz, sehingga gerak
+  board tetap halus di layar 90/120 Hz tanpa menaikkan beban fisika.
+- **Kamera** berjalan di `_process` dan membaca transform interpolasi board,
+  bukan transform fisika mentah.
+- **Reset** mengembalikan board ke titik spawn, menghapus kecepatan, dan
+  menyinkronkan ulang kamera.
 
 Parameter utama ada di `Skateboard` (Inspector):
 
@@ -75,15 +92,18 @@ Parameter utama ada di `Skateboard` (Inspector):
 ```text
 res://
 ├── project.godot                  # input actions, physics, mobile renderer
+├── export_presets.cfg             # preset export Android debug
+├── .github/workflows/ci.yml       # test + build APK di GitHub Actions
+├── tests/smoke_test.gd            # smoke test headless (exit code 1 jika gagal)
 ├── scenes/
 │   ├── main.tscn                  # arena + board + skater + HUD/touch controls
 │   ├── characters/skater.tscn     # mannequin modular Phase 1
-│   ├── skateboard/skateboard.tscn # RigidBody3D, deck, truck, 4 roda
+│   ├── skateboard/skateboard.tscn # RigidBody3D, deck, truck, 4 roda + 4 ray
 │   └── environment/test_arena.tscn# lantai 60×60, ramp, cahaya, kamera
 ├── scripts/
-│   ├── main.gd                    # wiring kamera, HUD, tombol sentuh, pose
+│   ├── main.gd                    # wiring kamera, HUD, tombol, reset, pause
 │   ├── character/skater_rig.gd    # joint rig + pose riding
-│   ├── skateboard/skateboard.gd   # fisika, steering, roda, debug
+│   ├── skateboard/skateboard.gd   # fisika, steering, roda, ground rays, debug
 │   └── environment/follow_camera.gd
 ├── materials/                     # 7 material polos
 └── assets/                        # disiapkan untuk fase berikutnya
@@ -96,12 +116,16 @@ Main
 ├── TestArena (floor, ramp, sun, Camera3D)
 ├── Skateboard (RigidBody3D)
 │   ├── CollisionShape3D
-│   ├── GroundRay (RayCast3D)
+│   ├── GroundRays (FrontLeft, FrontRight, BackLeft, BackRight)
 │   ├── SkaterMount (Marker3D)
 │   │   └── Skater
 │   ├── Deck / Trucks / Wheels
-└── HUD (Title, Hint, DebugLabel, Controls)
+└── HUD (Title, Hint, DebugLabel, PauseLabel, Controls)
 ```
+
+`Main` memakai `process_mode = ALWAYS` agar tombol pause dan input keyboard tetap
+bekerja saat tree di-pause. Arena, kamera, dan skateboard diatur `PAUSABLE`
+sehingga simulasi benar-benar berhenti saat pause.
 
 Karakter adalah child dari `Skateboard/SkaterMount`, sehingga selalu mengikuti
 posisi dan rotasi board tanpa physics constraint tambahan. Pivot joint dari
@@ -111,42 +135,75 @@ Phase 1 tetap dipakai untuk pose, sehingga animasi penuh bisa ditambahkan nanti.
 
 ```gdscript
 var board: Skateboard = $Skateboard
-board.get_debug_data()      # speed, direction, grounded, rotation_y, velocity
-board.get_wheels()          # Array[Node3D]
+board.get_debug_data()       # speed, direction, grounded, grounded_wheels, ...
+board.get_wheels()           # Array[Node3D]
+board.get_ground_rays()      # Array[RayCast3D]
+board.get_grounded_wheels()  # 0..4
+board.is_grounded()          # true jika minimal 2 roda menyentuh tanah
+board.get_ground_normal()    # normal rata-rata permukaan
+board.reset_board()          # teleport ke spawn + hapus momentum
 board.set_wheel_spin(0.0)
 ```
 
 ## Pengujian
 
-Divalidasi headless dengan **Godot 4.7.2** (Linux/Termux):
+Smoke test headless dijalankan otomatis di CI dan bisa dijalankan lokal:
 
-- Import project dan main scene berjalan tanpa error.
-- `gdlint` bersih.
-- Smoke test fisika: dorongan, momentum, steering, brake, roda, rider, kamera.
-- Reverse test: mundur mencapai 2,2 m/s dan melambat setelah input dilepas.
-- Ramp test: board naik ke ±0,46 m, pitch ±7,8°, kembali ke lantai, tidak terbalik.
-
-Hasil numerik utama:
-
-```text
-speed after push:   5.17 m/s
-speed after coast:  4.38 m/s   (1 detik tanpa input)
-heading delta:      60.0°      (1 detik belok)
-max rider offset:   0.000 m
-camera distance:    4.88–6.06 m
+```bash
+godot --headless --path . --import
+godot --headless --path . --script res://tests/smoke_test.gd
 ```
 
-## Export ke Android
+Test akan keluar dengan kode `1` jika ada yang gagal. Cakupannya:
 
-1. Pasang export templates Godot dan konfigurasi Android SDK/JDK.
-2. **Project → Export → Add… → Android**.
-3. Isi package name, lalu export APK/AAB.
+- Main scene, board, kamera, dan rider berhasil dimuat.
+- Empat ray tanah aktif dan keempat roda menyentuh lantai.
+- Push menambah kecepatan, batas kecepatan dipatuhi, dan arah maju benar.
+- Coasting melambat tetapi mempertahankan momentum.
+- Steering mengubah heading.
+- Reset mengembalikan posisi, kecepatan, spin roda, dan kamera.
+- Pause menghentikan simulasi dan overlay/ tombol berubah status.
+- Rider tetap menempel di `SkaterMount`.
 
-Project sudah memakai renderer `mobile`, orientasi landscape, collision shape
+Validasi lokal dengan **Godot 4.7.2** (Linux/Termux): import bersih, `gdlint`
+bersih, `gdformat --check` bersih, dan 29/29 smoke check lulus. Hasil numerik
+utama:
+
+```text
+speed after push:   5.16 m/s
+speed after coast:  4.69 m/s   (0,6 detik tanpa input)
+heading delta:      52.9°      (0,8 detik belok)
+grounded wheels:    4/4
+ground normal Y:    1.000
+camera distance:    < 8 m setelah reset
+```
+
+## Build Android lewat GitHub Actions
+
+Build dilakukan di GitHub, bukan di HP, agar perangkat tidak panas. Workflow
+`.github/workflows/ci.yml` melakukan:
+
+1. Import project dengan Godot 4.7.2.
+2. Menjalankan smoke test headless.
+3. Export APK debug untuk `arm64-v8a`.
+4. Mengunggah artifact `skateboard-android-debug`.
+
+Cara mengambil APK:
+
+1. Buka tab **Actions** di repository GitHub.
+2. Pilih run workflow **CI** yang berhasil.
+3. Unduh artifact **skateboard-android-debug**.
+4. Ekstrak ZIP artifact, lalu pasang `skateboard-debug.apk` di Android
+   (izinkan instalasi dari sumber tidak dikenal).
+
+Package name: `com.khafidzamrdn.skate`.
+
+Project memakai renderer `mobile`, orientasi landscape, MSAA 2×, collision shape
 sederhana, dan update HUD debug 10×/detik agar ringan di perangkat menengah.
 
-## Batasan Phase 2
+## Batasan Phase 3
 
 - Belum ada ollie, kickflip, grind, atau skor.
 - Roda memakai rotasi visual, bukan simulasi suspensi/roda fisik terpisah.
-- Belum ada reset otomatis jika board keluar arena.
+- Reset masih manual; belum ada deteksi otomatis jika board keluar arena.
+- Belum ada audio, menu, atau penyimpanan progres.

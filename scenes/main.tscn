@@ -6,11 +6,14 @@
 [ext_resource type="PackedScene" path="res://scenes/skateboard/skateboard.tscn" id="4_board"]
 
 [node name="Main" type="Node3D"]
+process_mode = 3
 script = ExtResource("1_main")
 
 [node name="TestArena" parent="." instance=ExtResource("2_arena")]
+process_mode = 1
 
 [node name="Skateboard" parent="." instance=ExtResource("4_board")]
+process_mode = 1
 position = Vector3(0, 0.12, 0)
 
 [node name="Skater" parent="Skateboard/SkaterMount" instance=ExtResource("3_skater")]
@@ -42,7 +45,7 @@ theme_override_colors/font_shadow_color = Color(0, 0, 0, 0.5)
 theme_override_constants/shadow_offset_x = 1
 theme_override_constants/shadow_offset_y = 1
 theme_override_font_sizes/font_size = 15
-text = "W/Up: Push  •  S/Down: Brake  •  A/D or Left/Right: Steer"
+text = "W/Up: Push  •  S/Down: Brake  •  A/D or Left/Right: Steer  •  R: Reset  •  Esc/P: Pause"
 
 [node name="DebugLabel" type="Label" parent="HUD"]
 offset_left = 24.0
@@ -57,8 +60,31 @@ theme_override_constants/shadow_offset_y = 1
 theme_override_font_sizes/font_size = 16
 text = "Speed: 0.0 km/h
 Direction: idle
-Grounded: true
+Grounded: true (4/4 wheels)
 Rotation: 0.0°"
+
+[node name="PauseLabel" type="Label" parent="HUD"]
+visible = false
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -260.0
+offset_top = -70.0
+offset_right = 260.0
+offset_bottom = 10.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.98, 0.99, 1, 1)
+theme_override_colors/font_shadow_color = Color(0, 0, 0, 0.8)
+theme_override_constants/shadow_offset_x = 3
+theme_override_constants/shadow_offset_y = 3
+theme_override_font_sizes/font_size = 54
+text = "PAUSED"
+horizontal_alignment = 1
+vertical_alignment = 1
 
 [node name="Controls" type="Control" parent="HUD"]
 layout_mode = 3
@@ -94,6 +120,32 @@ offset_bottom = -60.0
 grow_vertical = 0
 focus_mode = 0
 text = "RIGHT"
+
+[node name="ResetButton" type="Button" parent="HUD/Controls"]
+layout_mode = 1
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -280.0
+offset_top = 18.0
+offset_right = -160.0
+offset_bottom = 66.0
+grow_horizontal = 0
+focus_mode = 0
+text = "RESET"
+
+[node name="PauseButton" type="Button" parent="HUD/Controls"]
+layout_mode = 1
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -150.0
+offset_top = 18.0
+offset_right = -30.0
+offset_bottom = 66.0
+grow_horizontal = 0
+focus_mode = 0
+text = "PAUSE"
 
 [node name="BrakeButton" type="Button" parent="HUD/Controls"]
 layout_mode = 1
