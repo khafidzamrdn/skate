@@ -4,7 +4,8 @@ Prototype game skateboard 3D untuk Android menggunakan **Godot 4** dan **GDScrip
 Phase 1 membangun karakter, skateboard, dan arena. Phase 2 menambahkan fisika
 gerak, steering, momentum, pengereman, roda berputar, kamera follow, dan kontrol
 layar sentuh. Phase 3 menambahkan deteksi tanah empat roda, physics interpolation,
-reset, pause, serta pipeline build APK di GitHub Actions.
+fisika jatuh yang natural, kamera orbit dinamis, reset, pause, serta pipeline
+build APK di GitHub Actions.
 
 Belum ada trik (ollie, kickflip, grind) atau sistem skor.
 
@@ -17,7 +18,9 @@ Belum ada trik (ollie, kickflip, grind) atau sistem skor.
 - [x] Empat roda berputar sesuai jarak tempuh, tetap menempel di truck.
 - [x] Karakter terkunci di atas deck dan ikut orientasi board.
 - [x] Pose riding dinamis: badan miring saat belok dan menyesuaikan akselerasi.
-- [x] Kamera third-person follow di `_process` dengan transform interpolasi.
+- [x] Jatuh natural: board bebas roll/tumble di udara tanpa berubah heading sendiri.
+- [x] Kamera third-person orbit di `_process` dengan transform interpolasi.
+- [x] Zoom kamera (scroll/pinch) dan putar sudut pandang (drag), plus double-tap reset.
 - [x] Input abstraction untuk keyboard dan tombol sentuh.
 - [x] HUD debug: kecepatan, arah, kontak roda, dan rotasi board.
 - [x] Arena 60×60 m dengan ramp landai dan curb pembatas.
@@ -35,6 +38,9 @@ Belum ada trik (ollie, kickflip, grind) atau sistem skor.
 | Brake / mundur | `S` atau `↓` | tombol **BRAKE** |
 | Belok kiri | `A` atau `←` | tombol **LEFT** |
 | Belok kanan | `D` atau `→` | tombol **RIGHT** |
+| Putar kamera | klik-kanan + drag | geser satu jari |
+| Zoom kamera | scroll mouse | pinch dua jari |
+| Reset tampilan kamera | double-click | double-tap |
 | Reset board | `R` | tombol **RESET** |
 | Pause / resume | `Esc` atau `P` | tombol **PAUSE** |
 
@@ -61,16 +67,23 @@ dikendalikan lewat script agar terasa arcade-realistic:
 - **Brake** memberi gaya berlawanan arah gerak, lalu beralih ke mundur saat
   kecepatan hampir nol.
 - **Steering** memakai torsi Y yang skala dengan kecepatan; yaw rate dibatasi
-  agar tidak berputar liar.
+  agar tidak berputar liar. Steering hanya aktif saat board menyentuh tanah.
 - **Deteksi tanah** memakai empat `RayCast3D`, satu di bawah tiap roda. Board
-  dianggap grounded jika minimal dua roda menyentuh permukaan; ini lebih stabil
-  di tepi ramp dibanding satu ray di tengah board.
-- **Stabilizer** menjaga board tetap tegak tanpa menghilangkan kemiringan ramp.
+  dianggap grounded jika minimal dua roda menyentuh permukaan dan arah ray masih
+  menghadap ke tanah; ini mencegah board yang sudah miring dianggap berdiri.
+- **Stabilizer** hanya aktif saat grounded. Ia mengoreksi roll dan pitch relatif
+  normal tanah tanpa menambah torsi yaw, jadi board tidak otomatis belok saat
+  jatuh dan ramp tetap bisa dilewati.
+- **Saat airborne**, roll dan tumble dibiarkan bebas. Batas kecepatan, batas yaw,
+  dan steering tidak dipaksakan sampai roda menyentuh tanah lagi.
+- **Landing** menyerap sebagian spin (`landing_spin_absorb`) supaya tumble tidak
+  berlanjut liar setelah mendarat.
 - **Roda** hanya visual: rotasi dihitung dari kecepatan maju / radius roda.
 - **Physics interpolation** aktif dengan timestep tetap 60 Hz, sehingga gerak
   board tetap halus di layar 90/120 Hz tanpa menaikkan beban fisika.
 - **Kamera** berjalan di `_process` dan membaca transform interpolasi board,
-  bukan transform fisika mentah.
+  bukan transform fisika mentah. Heading kamera ikut board saat grounded dan
+  dibekukan saat airborne agar tumble tidak memutar layar.
 - **Reset** mengembalikan board ke titik spawn, menghapus kecepatan, dan
   menyinkronkan ulang kamera.
 
@@ -86,6 +99,23 @@ Parameter utama ada di `Skateboard` (Inspector):
 | `max_yaw_rate` | 1.5 rad/s | Batas putaran yaw |
 | `ground_friction` | 1.8 | Gesekan saat hampir berhenti |
 | `rolling_friction` | 0.35 | Perlambatan saat meluncur |
+| `air_angular_damp` | 0.08 | Redaman rotasi saat di udara |
+| `landing_spin_absorb` | 0.45 | Fraksi spin yang hilang saat mendarat |
+
+Parameter kamera ada di `TestArena/Camera3D` (script `FollowCamera`):
+
+| Parameter | Default | Fungsi |
+| --- | --- | --- |
+| `follow_distance` | 4.6 m | Jarak orbit default |
+| `min_distance` / `max_distance` | 2.2 / 9.0 m | Batas zoom in/out |
+| `default_pitch_degrees` | 26° | Sudut elevasi awal |
+| `min_pitch_degrees` / `max_pitch_degrees` | -8° / 70° | Batas putaran vertikal |
+| `heading_smooth` | 4.0 | Kecepatan kamera mengikuti heading board |
+| `mouse_orbit_sensitivity` | 0.007 | Sensitivitas drag mouse |
+| `touch_orbit_sensitivity` | 0.01 | Sensitivitas geser satu jari |
+
+API kamera yang berguna: `zoom_by()`, `set_zoom_distance()`, `orbit_by()`,
+`reset_view()`, `get_zoom_distance()`, `get_orbit_yaw()`, dan `get_pitch()`.
 
 ## Struktur Project
 
@@ -164,17 +194,21 @@ Test akan keluar dengan kode `1` jika ada yang gagal. Cakupannya:
 - Reset mengembalikan posisi, kecepatan, spin roda, dan kamera.
 - Pause menghentikan simulasi dan overlay/ tombol berubah status.
 - Rider tetap menempel di `SkaterMount`.
+- Zoom kamera berubah, dibatasi min/max, dan reset tampilan mengembalikan default.
+- Orbit kamera mengubah yaw/pitch dan bisa dikembalikan ke belakang board.
+- Board yang jatuh tidak terkunci roll dan tidak berubah heading sendiri.
 
 Validasi lokal dengan **Godot 4.7.2** (Linux/Termux): import bersih, `gdlint`
-bersih, `gdformat --check` bersih, dan 29/29 smoke check lulus. Hasil numerik
+bersih, `gdformat --check` bersih, dan 41/41 smoke check lulus. Hasil numerik
 utama:
 
 ```text
-speed after push:   5.16 m/s
+speed after push:   5.17 m/s
 speed after coast:  4.69 m/s   (0,6 detik tanpa input)
 heading delta:      52.9°      (0,8 detik belok)
 grounded wheels:    4/4
 ground normal Y:    1.000
+fall heading turn:  0.00°      (0,5 detik di udara)
 camera distance:    < 8 m setelah reset
 ```
 

@@ -120,6 +120,59 @@ func _run() -> void:
 		"rider stays attached to the board mount"
 	)
 
+	# --- Camera orbit and zoom controls ------------------------------------
+	var distance_before_zoom := camera.get_zoom_distance()
+	camera.zoom_by(1.5)
+	_check(camera.get_zoom_distance() > distance_before_zoom, "camera zoom can pull the view back")
+	camera.zoom_by(-1.5)
+	_check(
+		camera.get_zoom_distance() < distance_before_zoom + 0.01,
+		"camera zoom can push the view back in"
+	)
+	camera.set_zoom_distance(100.0)
+	_check(camera.get_zoom_distance() <= camera.max_distance, "camera zoom is clamped at max")
+	camera.set_zoom_distance(0.0)
+	_check(camera.get_zoom_distance() >= camera.min_distance, "camera zoom is clamped at min")
+
+	var yaw_before_orbit := camera.get_orbit_yaw()
+	var pitch_before_orbit := camera.get_pitch()
+	camera.orbit_by(0.6, 0.12)
+	_check(
+		not is_equal_approx(camera.get_orbit_yaw(), yaw_before_orbit), "camera orbit changes yaw"
+	)
+	_check(camera.get_pitch() > pitch_before_orbit, "camera orbit changes pitch")
+	camera.reset_view()
+	_check(is_zero_approx(camera.get_orbit_yaw()), "camera reset recenters the orbit")
+	_check(
+		absf(camera.get_zoom_distance() - camera.follow_distance) < 0.01,
+		"camera reset restores the default zoom"
+	)
+
+	# --- Airborne tumble keeps its heading ---------------------------------
+	board.reset_board()
+	await _wait_physics(0.25)
+	_check(not board.axis_lock_angular_z, "airborne roll is not axis-locked")
+
+	var fall_transform := board.global_transform
+	fall_transform.origin += Vector3(0.0, 3.0, 0.0)
+	var roll_axis := -fall_transform.basis.z.normalized()
+	fall_transform.basis = Basis(roll_axis, deg_to_rad(30.0)) * fall_transform.basis
+	board.global_transform = fall_transform
+	board.linear_velocity = Vector3.ZERO
+	board.angular_velocity = Vector3.ZERO
+	board.reset_physics_interpolation()
+	var fall_heading := board.rotation.y
+	await _wait_physics(0.5)
+	_check(not board.is_grounded(), "board is airborne during the fall check")
+	var fall_turn := absf(wrapf(rad_to_deg(board.rotation.y - fall_heading), -180.0, 180.0))
+	_check(fall_turn < 2.0, "falling does not auto-turn the board (%.2f deg)" % fall_turn)
+
+	var up_before_roll := board.global_transform.basis.y
+	board.angular_velocity = -board.global_transform.basis.z.normalized() * 3.0
+	await _wait_physics(0.2)
+	var up_after_roll := board.global_transform.basis.y
+	_check(up_before_roll.angle_to(up_after_roll) > 0.15, "airborne board can roll freely")
+
 	_finish()
 
 

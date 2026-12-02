@@ -11,6 +11,8 @@ signal board_reset
 const WHEEL_RADIUS := 0.035
 const DEBUG_EMIT_INTERVAL := 0.1
 const MIN_GROUNDED_WHEELS := 2
+const UPRIGHT_STRENGTH := 10.0
+const UPRIGHT_DAMPING := 0.35
 
 @export var push_force := 34.0
 @export var brake_force := 42.0
@@ -21,13 +23,15 @@ const MIN_GROUNDED_WHEELS := 2
 @export var ground_friction := 1.8
 @export var rolling_friction := 0.35
 @export var reverse_max_speed := 2.5
-@export var air_angular_damp := 0.2
+@export var air_angular_damp := 0.08
+@export var landing_spin_absorb := 0.45
 
 var input_push := 0.0
 var input_brake := 0.0
 var input_steer := 0.0
 
 var _grounded := false
+var _was_grounded := false
 var _grounded_wheels := 0
 var _ground_normal := Vector3.UP
 var _wheel_spin := 0.0
@@ -51,7 +55,8 @@ var _spawn_transform := Transform3D.IDENTITY
 
 
 func _ready() -> void:
-	axis_lock_angular_z = true
+	# Roll must stay free so the board can tumble naturally while airborne.
+	axis_lock_angular_z = false
 	angular_damp = 5.0
 	_spawn_transform = global_transform
 
@@ -84,6 +89,7 @@ func reset_board() -> void:
 	sleeping = false
 	_current_speed = 0.0
 	_grounded = false
+	_was_grounded = false
 	_grounded_wheels = 0
 	_ground_normal = Vector3.UP
 	_debug_accum = 0.0
@@ -144,19 +150,25 @@ func _physics_process(delta: float) -> void:
 	var forward_speed := flat_vel.dot(forward)
 	_current_speed = flat_vel.length()
 
+	var was_grounded := _was_grounded
+
 	if _grounded:
 		_apply_drive(forward, forward_speed)
 		_apply_brake(forward, flat_vel)
 		_apply_steering(forward_speed)
 		_apply_ground_friction(delta, forward, right, forward_speed)
+		if not was_grounded:
+			_absorb_landing_spin()
+		_stabilize_upright()
+		_limit_speed()
+		_limit_yaw()
 		angular_damp = 5.0
 	else:
+		# Airborne: keep momentum, let the board roll and tumble freely.
 		angular_damp = air_angular_damp
 
-	_limit_speed()
-	_limit_yaw()
 	_update_wheels(delta, forward_speed)
-	_stabilize_upright()
+	_was_grounded = _grounded
 
 	_debug_accum += delta
 	if _debug_accum >= DEBUG_EMIT_INTERVAL:
@@ -173,13 +185,20 @@ func _read_input() -> void:
 
 func _update_ground_contact() -> void:
 	# One ray per wheel keeps contact detection stable on ramps and arena edges.
+	# A ray only counts as a wheel contact while it points into the ground; once
+	# the board tips onto its side the rays no longer report it as grounded.
 	var hits := 0
 	var normal_sum := Vector3.ZERO
 	for ray in ground_rays:
 		ray.force_raycast_update()
-		if ray.is_colliding():
-			hits += 1
-			normal_sum += ray.get_collision_normal()
+		if not ray.is_colliding():
+			continue
+		var normal := ray.get_collision_normal()
+		var ray_dir := -ray.global_transform.basis.y.normalized()
+		if ray_dir.dot(normal) > -0.45:
+			continue
+		hits += 1
+		normal_sum += normal
 	_grounded_wheels = hits
 	_grounded = hits >= MIN_GROUNDED_WHEELS
 	if hits > 0 and normal_sum.length_squared() > 0.0001:
@@ -263,14 +282,45 @@ func _update_wheels(delta: float, forward_speed: float) -> void:
 	add_wheel_spin(spin_delta)
 
 
+func _absorb_landing_spin() -> void:
+	# Landing kills most of the tumble but keeps enough to feel physical.
+	angular_velocity *= 1.0 - clampf(landing_spin_absorb, 0.0, 1.0)
+
+
 func _stabilize_upright() -> void:
-	# Keep the board from tipping over while still allowing slopes and gravity.
-	var up := global_transform.basis.y
-	var correction_axis := up.cross(Vector3.UP)
-	var tilt := correction_axis.length()
-	if tilt < 0.0001:
+	# Grounded stabilizer that corrects roll and pitch without changing heading.
+	# The target basis keeps the current travel direction and aligns its up axis
+	# with the ground normal, so slopes stay rideable and no yaw torque is added.
+	if not _grounded:
 		return
-	var strength := 10.0 if _grounded else 2.0
-	var desired := correction_axis.normalized() * tilt * strength
-	desired -= angular_velocity * 0.35
-	apply_torque(desired)
+
+	var up_target := _ground_normal
+	if up_target.length_squared() < 0.0001:
+		up_target = Vector3.UP
+	up_target = up_target.normalized()
+
+	var body_basis := global_transform.basis.orthonormalized()
+	var forward := -body_basis.z
+	var flat_forward := forward - up_target * forward.dot(up_target)
+	if flat_forward.length_squared() < 0.0001:
+		return
+	flat_forward = flat_forward.normalized()
+	var right_target := flat_forward.cross(up_target).normalized()
+	var target_basis := Basis(right_target, up_target, -flat_forward)
+
+	var current_q := body_basis.get_rotation_quaternion()
+	var target_q := target_basis.get_rotation_quaternion()
+	var delta_q := target_q * current_q.inverse()
+	if delta_q.w < 0.0:
+		delta_q = Quaternion(-delta_q.x, -delta_q.y, -delta_q.z, -delta_q.w)
+
+	var axis := Vector3(delta_q.x, delta_q.y, delta_q.z)
+	var sin_half := axis.length()
+	if sin_half < 0.0001:
+		return
+	axis /= sin_half
+	var angle := 2.0 * atan2(sin_half, delta_q.w)
+
+	var torque := axis * angle * UPRIGHT_STRENGTH
+	torque -= angular_velocity * UPRIGHT_DAMPING
+	apply_torque(torque)
