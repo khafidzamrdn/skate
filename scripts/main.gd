@@ -61,6 +61,9 @@ func _toggle_pause() -> void:
 
 func _set_paused(paused: bool) -> void:
 	get_tree().paused = paused
+	if paused:
+		for action in ["push", "brake", "steer_left", "steer_right"]:
+			Input.action_release(action)
 	pause_label.visible = paused
 	pause_button.text = "RESUME" if paused else "PAUSE"
 
