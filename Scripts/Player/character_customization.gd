@@ -13,6 +13,10 @@ extends Node
 const BODY_MALE : Material = preload("res://Assets/Characters/Materials/M_char_male_body_colorable.tres")
 const BODY_FEMALE : Material = preload("res://Assets/Characters/Materials/M_char_female_body_colorable.tres")
 
+## The project focuses on the skateboard, so the humanoid meshes can be hidden
+## while the board mesh and skeleton keep animating.
+var character_hidden := false
+
 
 func _ready() -> void:
 	_init()
@@ -151,6 +155,23 @@ func _update_from_data() -> void:
 	_update_bottom_gender(data.gender)
 	_update_helmet_mesh(data.helmet_mesh)
 	_update_glasses_mesh(data.glasses_mesh)
+	_apply_character_visibility()
+
+
+func set_character_hidden(hidden: bool) -> void:
+	character_hidden = hidden
+	if hidden:
+		_apply_character_visibility()
+	else:
+		_update_from_data()
+
+
+func _apply_character_visibility() -> void:
+	if not character_hidden:
+		return
+	for mesh in [body_mesh, top_mesh, bottom_mesh, shoes_mesh, hair_mesh, helmet_mesh, glasses_mesh]:
+		if is_instance_valid(mesh):
+			mesh.visible = false
 #Top
 
 func _update_top_base_color(color: Color) -> void:

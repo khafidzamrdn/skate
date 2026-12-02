@@ -1,6 +1,6 @@
-# Skateboard Simulator — Sunset Plaza (0.6.1)
+# Skateboard Simulator — Sunset Plaza (0.6.2)
 
-Versi saat ini: **0.6.1**
+Versi saat ini: **0.6.2**
 
 Prototype game skateboard 3D untuk Android menggunakan **Godot 4** dan **GDScript**.
 Peta **Sunset Plaza** dipertahankan, tetapi seluruh karakter dan fisika papan kini
@@ -31,6 +31,8 @@ pause, dan pipeline build APK Android tetap dikelola oleh project ini.
 - Smoke test ditulis ulang untuk fisika baru: **90 check**.
 - Layar loading dengan progress bar panjang dan persentase, plus splash screen
   yang tampil saat engine masih boot (0.6.1).
+- Mode papan saja (0.6.2): mesh manusia disembunyikan, hanya papan yang tampil.
+  Kamera diturunkan dan didekatkan agar papan menjadi fokus utama.
 
 ## Status
 
@@ -41,7 +43,8 @@ pause, dan pipeline build APK Android tetap dikelola oleh project ini.
 - [x] Flip dan grab di udara, termasuk pemilihan trick dari input buffer.
 - [x] Grind dan lip stall pada rail `rampRail` serta pipa.
 - [x] Fall/ragdoll, reset otomatis ke ground terakhir, dan recovery.
-- [x] Animasi skeleton, blend pose, dan visual balance saat grind.
+- [x] Animasi skeleton dan visual balance tetap aktif; mesh manusia
+  disembunyikan sehingga hanya papan yang tampil.
 - [x] Kustomisasi karakter (warna, decal, mesh) tersedia lewat autoload
   `CustomizationManager`.
 - [x] Peta modular **Sunset Plaza** 130×100 m dengan bowl, street section, pad,
@@ -97,6 +100,23 @@ Saat engine masih boot, splash screen `assets/loading_splash.png` tampil lebih
 dulu. Setelah loading mencapai 100%, game baru berpindah ke Sunset Plaza.
 Pemuatan pertama setelah instalasi biasanya lebih lama karena APK harus
 diekstrak; peluncuran berikutnya lebih cepat.
+
+## Mode Papan Saja
+
+Sejak 0.6.2, game berfokus pada papan. Semua mesh tubuh, pakaian, sepatu,
+rambut, helm, dan kacamata disembunyikan lewat
+`CharacterCustomization.set_character_hidden(true)` saat scene utama siap.
+Yang tetap tampil hanya `char_board`.
+
+Yang tidak berubah:
+
+- `CharacterBody3D`, collision, dan seluruh fisika papan.
+- State machine, ollie, flip, grab, grind, lip, dan ragdoll.
+- Animasi papan dan rotasi trick (mesh papan tetap terikat ke skeleton).
+- HUD trick/combo/balance dan kontrol yang sama.
+
+Kamera juga disesuaikan agar papan berada di tengah layar: jarak default
+4,2 m, tinggi orbit 0,45 m, titik pandang 0,30 m, dan pitch awal 22°.
 
 ## Menjalankan Prototype
 
@@ -208,17 +228,17 @@ Parameter kamera ada di `CameraRig` (script `SkateCameraRig`):
 
 | Parameter | Default | Fungsi |
 | --- | --- | --- |
-| `follow_distance` | 4.8 m | Jarak orbit default |
-| `min_distance` / `max_distance` | 2.2 / 9.0 m | Batas zoom in/out |
-| `follow_height` | 0.95 m | Titik orbit di atas skater |
-| `look_height` | 0.85 m | Titik yang dijaga di tengah layar |
+| `follow_distance` | 4.2 m | Jarak orbit default |
+| `min_distance` / `max_distance` | 1.8 / 8.0 m | Batas zoom in/out |
+| `follow_height` | 0.45 m | Titik orbit di atas papan |
+| `look_height` | 0.30 m | Titik yang dijaga di tengah layar |
 | `horizontal_damping` / `vertical_damping` | 0.10 / 0.17 s | Damping follow Phantom |
 | `heading_smooth` | 4.0 | Kecepatan heading mengikuti arah gerak |
 | `follow_lookahead_time` | 0.12 s | Look-ahead posisi dari kecepatan |
 | `look_at_lookahead_time` | 0.10 s | Look-ahead titik pandang |
 | `speed_distance_gain` | 1.1 m | Tambahan jarak pada kecepatan puncak |
 | `speed_distance_max` | 8.5 m/s | Kecepatan normalisasi jarak |
-| `default_pitch_degrees` | 24° | Sudut elevasi awal |
+| `default_pitch_degrees` | 22° | Sudut elevasi awal |
 | `min_pitch_degrees` / `max_pitch_degrees` | -6° / 68° | Batas putaran vertikal |
 | `hard_landing_speed` | 4.5 m/s | Ambang landing keras untuk shake |
 | `shake_strength` / `shake_decay` | 0.8 / 1.8 | Kekuatan dan redaman shake |
@@ -362,6 +382,7 @@ Test akan keluar dengan kode `1` jika ada yang gagal. Cakupannya:
 - Loading scene memuat progress bar + label persentase dan menjadi scene boot.
 - Loading scene benar-benar berpindah ke `Main` setelah selesai.
 - Main scene, player, `CharacterBody3D`, CameraRig, dan peta berhasil dimuat.
+- Mesh papan tetap terlihat, sedangkan seluruh mesh manusia tersembunyi.
 - Semua input action baru (`Up`, `Down`, `Left`, `Right`, `Jump`, `Flip`,
   `Grind`, `Grab`, reset, pause) terdaftar.
 - Peta Sunset Plaza memuat zona Bowlpark/Street, spawn di grup `board_spawn`,
@@ -382,7 +403,7 @@ Test akan keluar dengan kode `1` jika ada yang gagal. Cakupannya:
   mereda.
 
 Validasi lokal dengan **Godot 4.7.2** (Linux/Termux): import bersih,
-**90/90** smoke check lulus, dan loading flow test lulus. Hasil numerik utama:
+**93/93** smoke check lulus, dan loading flow test lulus. Hasil numerik utama:
 
 ```text
 map colliders:       40
@@ -392,9 +413,9 @@ speed after push:    1.52 m/s
 speed after coast:   1.52 m/s
 heading delta:       176.7°     (0,8 detik belok)
 cruise speed:        2.38 m/s
-effective distance:  4.80 -> 4.95 m  (diam -> cepat)
-camera distance:     5.26 -> 5.39 m  (diam -> cepat)
-jump camera Y:       2.90 -> 5.36 m
+effective distance:  4.20 -> 4.35 m  (diam -> cepat)
+camera distance:     4.39 -> 4.52 m  (diam -> cepat)
+jump camera Y:       2.02 -> 4.49 m
 ollie height:        0.00 -> 0.60 m
 ```
 
@@ -437,12 +458,12 @@ Cara membuat rilis:
 
 ```bash
 # versi diambil dari tag, version code diambil dari nomor run Actions
-git tag v0.6.1
-git push origin v0.6.1
+git tag v0.6.2
+git push origin v0.6.2
 ```
 
 Workflow juga bisa dijalankan manual dari tab **Actions → Release → Run
-workflow**, dengan mengisi tag misalnya `v0.6.1`. Langkahnya:
+workflow**, dengan mengisi tag misalnya `v0.6.2`. Langkahnya:
 
 1. Decode keystore dari secret.
 2. Isi konfigurasi signing dan versi ke `export_presets.cfg` hanya di runner.
@@ -484,13 +505,14 @@ dipotong dari repo tersebut.
 Phantom Camera memakai lisensi MIT dari
 [`ramokz/phantom-camera`](https://github.com/ramokz/phantom-camera).
 
-## Batasan 0.6.1
+## Batasan 0.6.2
 
+- Mode papan saja menyembunyikan mesh manusia, tetapi aset tekstur/pakaian
+  karakter masih ikut dimuat dan masuk APK. Kalau ukuran APK/loading ingin
+  dipangkas lagi, aset tubuh dan pakaian perlu dihapus dari project.
 - Belum ada menu utama, pemilihan level, atau layar kustomisasi karakter.
-- Kustomisasi karakter tersedia lewat API/autoload, belum lewat UI.
+- Kustomisasi papan tersedia lewat API/autoload, belum lewat UI.
 - Skor dan combo tampil di HUD, tetapi belum disimpan atau dijadikan tantangan.
 - Reset masih manual; `Player_Fall` menangani keluar arena dan jatuh, tetapi
   belum ada tombol "respawn" terpisah.
 - Belum ada audio atau penyimpanan progres.
-- Ukuran repository bertambah karena tekstur karakter resolusi tinggi
-  (`Assets/Characters/` sekitar 103 MB).

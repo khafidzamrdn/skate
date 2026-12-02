@@ -17,13 +17,13 @@ const Noise3D := preload("res://addons/phantom_camera/scripts/resources/phantom_
 
 @export_group("Follow")
 ## Default distance from the board when the player has not zoomed.
-@export var follow_distance := 4.8
-@export var min_distance := 2.2
-@export var max_distance := 9.0
+@export var follow_distance := 4.2
+@export var min_distance := 1.8
+@export var max_distance := 8.0
 ## How far one wheel/pinch zoom step moves the camera.
 @export var zoom_step := 0.6
 ## Vertical offset above the board that the camera orbits around.
-@export var follow_height := 0.95
+@export var follow_height := 0.45
 ## Damping time in seconds. Lower is snappier, higher is heavier.
 @export var horizontal_damping := 0.10
 @export var vertical_damping := 0.17
@@ -40,7 +40,7 @@ const Noise3D := preload("res://addons/phantom_camera/scripts/resources/phantom_
 ## Damping time for the camera aim. Lower is snappier.
 @export var look_at_damping := 0.12
 ## Vertical point above the board that the camera keeps centred.
-@export var look_height := 0.85
+@export var look_height := 0.30
 
 @export_group("Speed Distance")
 ## Extra metres of distance added at the top speed.
@@ -51,7 +51,7 @@ const Noise3D := preload("res://addons/phantom_camera/scripts/resources/phantom_
 @export var speed_distance_smooth := 3.0
 
 @export_group("Orbit")
-@export var default_pitch_degrees := 24.0
+@export var default_pitch_degrees := 22.0
 @export var min_pitch_degrees := -6.0
 @export var max_pitch_degrees := 68.0
 @export var mouse_orbit_sensitivity := 0.007

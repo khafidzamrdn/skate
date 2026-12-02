@@ -65,6 +65,27 @@ func _run() -> void:
 	_camera_ref = camera
 	camera.landing_impact.connect(_on_landing_impact)
 
+	# --- Board-only presentation ------------------------------------------
+	var skeleton := player.get_node_or_null("Character_Visual/Char_Skeleton/Skeleton3D")
+	_check(skeleton != null, "character skeleton exists")
+	if skeleton != null:
+		var board_mesh := skeleton.get_node_or_null("char_board") as MeshInstance3D
+		_check(board_mesh != null and board_mesh.visible, "skateboard mesh stays visible")
+		var humanoid_hidden := true
+		for mesh_name in [
+			"char_body",
+			"char_top",
+			"char_bottom",
+			"char_shoes",
+			"char_hair",
+			"char_helmet",
+			"char_headwear",
+		]:
+			var mesh := skeleton.get_node_or_null(mesh_name) as MeshInstance3D
+			if mesh != null and mesh.visible:
+				humanoid_hidden = false
+		_check(humanoid_hidden, "humanoid meshes are hidden")
+
 	# --- Input map ---------------------------------------------------------
 	for action in REQUIRED_ACTIONS:
 		_check(InputMap.has_action(action), "input action '%s' is registered" % action)
