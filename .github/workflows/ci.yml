@@ -38,6 +38,9 @@ jobs:
       - name: Run headless smoke tests
         run: godot --headless --path . --script res://tests/smoke_test.gd
 
+      - name: Run loading screen test
+        run: godot --headless --path . --script res://tests/loading_flow.gd
+
       - name: Export Android debug APK
         run: |
           mkdir -p build

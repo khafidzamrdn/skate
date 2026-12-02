@@ -1,6 +1,6 @@
-# Skateboard Simulator — Sunset Plaza (0.6.0)
+# Skateboard Simulator — Sunset Plaza (0.6.1)
 
-Versi saat ini: **0.6.0**
+Versi saat ini: **0.6.1**
 
 Prototype game skateboard 3D untuk Android menggunakan **Godot 4** dan **GDScript**.
 Peta **Sunset Plaza** dipertahankan, tetapi seluruh karakter dan fisika papan kini
@@ -12,7 +12,7 @@ tricks, grind, animasi skeleton, ragdoll, dan kustomisasi karakter.
 Kamera third-person berbasis **Phantom Camera v0.12**, HUD, tombol sentuh, reset,
 pause, dan pipeline build APK Android tetap dikelola oleh project ini.
 
-## Perubahan 0.6.0
+## Perubahan 0.6.x
 
 - Fisika papan `RigidBody3D` lama diganti dengan controller skater dari
   `3deric/godot-skateboarding-game`.
@@ -28,7 +28,9 @@ pause, dan pipeline build APK Android tetap dikelola oleh project ini.
 - Collider peta dikelompokkan menjadi `floor`, `wall`, dan `pipe` agar controller
   bisa membedakan permukaan.
 - Kamera, tombol mobile, debug HUD, reset, dan pause diadaptasi ke API skater baru.
-- Smoke test ditulis ulang untuk fisika baru: **87 check**.
+- Smoke test ditulis ulang untuk fisika baru: **90 check**.
+- Layar loading dengan progress bar panjang dan persentase, plus splash screen
+  yang tampil saat engine masih boot (0.6.1).
 
 ## Status
 
@@ -80,6 +82,21 @@ pause, dan pipeline build APK Android tetap dikelola oleh project ini.
 Tahan **Jump** di tanah untuk menambah dorongan, lalu lepas untuk ollie. Di udara,
 **Flip** dan **Grab** memilih trick berdasarkan input buffer; arahkan dengan
 **Left**/**Right** untuk memutar badan.
+
+## Layar Loading
+
+Game tidak langsung membuka scene utama. `scenes/loading.tscn` menjadi scene
+pertama, lalu memuat `scenes/main.tscn` di worker thread sambil menampilkan:
+
+- progress bar panjang (84% lebar layar) dengan animasi isi,
+- persentase besar di bawah bar,
+- status teks: menyiapkan, memuat papan/skater/taman, menyelesaikan tekstur,
+  lalu siap masuk.
+
+Saat engine masih boot, splash screen `assets/loading_splash.png` tampil lebih
+dulu. Setelah loading mencapai 100%, game baru berpindah ke Sunset Plaza.
+Pemuatan pertama setelah instalasi biasanya lebih lama karena APK harus
+diekstrak; peluncuran berikutnya lebih cepat.
 
 ## Menjalankan Prototype
 
@@ -237,14 +254,18 @@ res://
 ├── .github/workflows/ci.yml       # test + build APK debug
 ├── .github/workflows/release.yml  # APK rilis bertanda tangan
 ├── addons/phantom_camera/         # Phantom Camera v0.12 (MIT, tanpa contoh)
-├── tests/smoke_test.gd            # smoke test headless (exit code 1 jika gagal)
+├── tests/
+│   ├── smoke_test.gd              # smoke test headless (exit code 1 jika gagal)
+│   └── loading_flow.gd            # memastikan loading scene pindah ke main
 ├── scenes/
+│   ├── loading.tscn               # progress bar + persentase saat boot
 │   ├── main.tscn                  # Skatepark + Player + CameraRig + HUD
 │   ├── maps/skatepark.tscn        # plaza, zona GLB, environment, sun, spawn
 │   ├── camera/skate_camera_rig.tscn # Camera3D + PhantomCameraHost + PhantomCamera3D
 │   ├── characters/player_character.tscn # skater lengkap (state machine, visual)
 │   └── ui/ingame_hud.tscn         # trick/combo/balance overlay
 ├── scripts/
+│   ├── loading.gd                 # threaded load main scene + progress
 │   ├── main.gd                    # wiring player, kamera, HUD, tombol, reset, pause
 │   ├── map/skatepark_map.gd       # builder plaza, collider, rail, dan fitur
 │   └── camera/skate_camera_rig.gd # logika kamera skateboard di atas Phantom
@@ -264,6 +285,8 @@ res://
 │   └── UI/                        # ikon input, balance view, layar fail
 ├── materials/                     # material plaza dan rail
 └── assets/
+    ├── loading_splash.png         # splash boot (wajib PNG)
+    ├── loading_splash.svg         # sumber editable splash
     └── maps/
         ├── bowlpark.glb           # zona bowl (MIT, 3deric)
         ├── warehouse.glb          # zona street (MIT, 3deric)
@@ -331,10 +354,13 @@ Smoke test headless dijalankan otomatis di CI dan bisa dijalankan lokal:
 ```bash
 godot --headless --path . --import
 godot --headless --path . --script res://tests/smoke_test.gd
+godot --headless --path . --script res://tests/loading_flow.gd
 ```
 
 Test akan keluar dengan kode `1` jika ada yang gagal. Cakupannya:
 
+- Loading scene memuat progress bar + label persentase dan menjadi scene boot.
+- Loading scene benar-benar berpindah ke `Main` setelah selesai.
 - Main scene, player, `CharacterBody3D`, CameraRig, dan peta berhasil dimuat.
 - Semua input action baru (`Up`, `Down`, `Left`, `Right`, `Jump`, `Flip`,
   `Grind`, `Grab`, reset, pause) terdaftar.
@@ -355,8 +381,8 @@ Test akan keluar dengan kode `1` jika ada yang gagal. Cakupannya:
 - Hard landing memancarkan `landing_impact`, menambah recovery kamera, lalu
   mereda.
 
-Validasi lokal dengan **Godot 4.7.2** (Linux/Termux): import bersih dan
-**87/87** smoke check lulus. Hasil numerik utama:
+Validasi lokal dengan **Godot 4.7.2** (Linux/Termux): import bersih,
+**90/90** smoke check lulus, dan loading flow test lulus. Hasil numerik utama:
 
 ```text
 map colliders:       40
@@ -367,7 +393,7 @@ speed after coast:   1.52 m/s
 heading delta:       176.7°     (0,8 detik belok)
 cruise speed:        2.38 m/s
 effective distance:  4.80 -> 4.95 m  (diam -> cepat)
-camera distance:     5.26 -> 5.40 m  (diam -> cepat)
+camera distance:     5.26 -> 5.39 m  (diam -> cepat)
 jump camera Y:       2.90 -> 5.36 m
 ollie height:        0.00 -> 0.60 m
 ```
@@ -378,7 +404,7 @@ Build dilakukan di GitHub, bukan di HP, agar perangkat tidak panas. Workflow
 `.github/workflows/ci.yml` melakukan:
 
 1. Import project dengan Godot 4.7.2.
-2. Menjalankan smoke test headless.
+2. Menjalankan smoke test dan loading flow test headless.
 3. Export APK debug untuk `arm64-v8a`.
 4. Mengunggah artifact `skateboard-android-debug`.
 
@@ -411,16 +437,16 @@ Cara membuat rilis:
 
 ```bash
 # versi diambil dari tag, version code diambil dari nomor run Actions
-git tag v0.6.0
-git push origin v0.6.0
+git tag v0.6.1
+git push origin v0.6.1
 ```
 
 Workflow juga bisa dijalankan manual dari tab **Actions → Release → Run
-workflow**, dengan mengisi tag misalnya `v0.6.0`. Langkahnya:
+workflow**, dengan mengisi tag misalnya `v0.6.1`. Langkahnya:
 
 1. Decode keystore dari secret.
 2. Isi konfigurasi signing dan versi ke `export_presets.cfg` hanya di runner.
-3. Import, jalankan smoke test, lalu export APK release.
+3. Import, jalankan smoke test + loading flow test, lalu export APK release.
 4. Verifikasi signature dengan `apksigner` dan package dengan `aapt`.
 5. Upload artifact dan publish GitHub Release.
 
@@ -458,7 +484,7 @@ dipotong dari repo tersebut.
 Phantom Camera memakai lisensi MIT dari
 [`ramokz/phantom-camera`](https://github.com/ramokz/phantom-camera).
 
-## Batasan 0.6.0
+## Batasan 0.6.1
 
 - Belum ada menu utama, pemilihan level, atau layar kustomisasi karakter.
 - Kustomisasi karakter tersedia lewat API/autoload, belum lewat UI.

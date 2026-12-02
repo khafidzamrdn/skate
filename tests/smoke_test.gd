@@ -24,6 +24,22 @@ func _initialize() -> void:
 
 
 func _run() -> void:
+	var loading_packed := load("res://scenes/loading.tscn") as PackedScene
+	_check(loading_packed != null, "loading scene loads")
+	_check(
+		ProjectSettings.get_setting("application/run/main_scene") == "res://scenes/loading.tscn",
+		"game boots into the loading scene",
+	)
+	if loading_packed != null:
+		var loading := loading_packed.instantiate()
+		var loading_bar := loading.get_node_or_null("Center/Bar") as ProgressBar
+		var loading_percent := loading.get_node_or_null("Center/Percent") as Label
+		_check(
+			loading_bar != null and loading_percent != null,
+			"loading scene shows a progress bar and percentage",
+		)
+		loading.free()
+
 	var packed := load("res://scenes/main.tscn") as PackedScene
 	_check(packed != null, "main scene loads")
 	if packed == null:

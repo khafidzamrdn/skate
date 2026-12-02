@@ -6,9 +6,9 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Release tag, for example v0.6.0"
+        description: "Release tag, for example v0.6.1"
         required: true
-        default: "v0.6.0"
+        default: "v0.6.1"
 
 permissions:
   contents: write
@@ -120,6 +120,9 @@ jobs:
 
       - name: Run headless smoke tests
         run: godot --headless --path . --script res://tests/smoke_test.gd
+
+      - name: Run loading screen test
+        run: godot --headless --path . --script res://tests/loading_flow.gd
 
       - name: Export signed release APK
         id: export
