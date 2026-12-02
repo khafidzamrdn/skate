@@ -1,168 +1,152 @@
-# Skateboard Simulator — Phase 1
+# Skateboard Simulator — Phase 2
 
 Prototype game skateboard 3D untuk Android menggunakan **Godot 4** dan **GDScript**.
-Fase ini fokus pada karakter, skateboard, struktur scene modular, dan arena uji.
-Belum ada gameplay (ollie, kickflip, grind, kontrol, atau fisika skateboard).
+Phase 1 membangun karakter, skateboard, dan arena. Phase 2 menambahkan fisika
+gerak, steering, momentum, pengereman, roda berputar, kamera follow, dan kontrol
+layar sentuh.
 
-## Status Phase 1
+Belum ada trik (ollie, kickflip, grind) atau sistem skor.
 
-- [x] Karakter humanoid stylized mannequin tanpa wajah, rambut, atau pakaian.
-- [x] Material polos netral dengan segmentasi joint yang jelas.
-- [x] Rig modular: kepala, torso, lengan, tangan, kaki, dan kaki bawah terpisah.
-- [x] Skateboard: deck melengkung, 2 truck, axle, dan 4 roda sebagai node terpisah.
-- [x] Arena uji: lantai beton, directional light, sky minimalis, bayangan.
-- [x] Kamera third-person yang bisa di-orbit (mouse / sentuhan).
-- [x] Target Android: renderer `mobile`, orientasi landscape.
-- [x] Tanpa aset eksternal; semua mesh dibuat dari primitive Godot.
+## Status Phase 2
+
+- [x] Skateboard `RigidBody3D` dengan dorongan, pengereman, dan batas kecepatan.
+- [x] Momentum dan gesekan: board melambat bertahap saat input dilepas.
+- [x] Steering berbasis kecepatan dengan yaw rate yang dibatasi.
+- [x] Gerak maju dan mundur (tahan Brake saat berhenti untuk mundur).
+- [x] Empat roda berputar sesuai jarak tempuh, tetap menempel di truck.
+- [x] Karakter terkunci di atas deck dan ikut orientasi board.
+- [x] Pose riding dinamis: badan miring saat belok dan menyesuaikan akselerasi.
+- [x] Kamera third-person follow yang halus tanpa getaran.
+- [x] Input abstraction untuk keyboard dan tombol sentuh.
+- [x] HUD debug: kecepatan, arah, grounded, dan rotasi board.
+- [x] Arena diperluas 60×60 m dengan ramp landai dan curb pembatas.
+
+## Kontrol
+
+| Aksi | Keyboard | Layar sentuh |
+| --- | --- | --- |
+| Push / maju | `W` atau `↑` | tombol **PUSH** |
+| Brake / mundur | `S` atau `↓` | tombol **BRAKE** |
+| Belok kiri | `A` atau `←` | tombol **LEFT** |
+| Belok kanan | `D` atau `→` | tombol **RIGHT** |
+
+Tahan **BRAKE** saat board hampir diam untuk bergerak mundur (maks. 2,5 m/s).
 
 ## Menjalankan Prototype
 
 1. Pasang **Godot 4.3 atau lebih baru**.
-2. Buka `project.godot` di Godot, lalu tekan **F5** (Run Project).
+2. Buka `project.godot`, lalu tekan **F5**.
 3. Alternatif dari terminal:
 
    ```bash
    godot --path .
    ```
 
-**Kamera:** drag dengan mouse atau satu jari untuk orbit, scroll untuk zoom.
-Karakter dan skateboard hanya dipamerkan; belum ada kontrol gerak.
+## Fisika
 
-## Export ke Android
+Skateboard memakai `RigidBody3D` untuk gravitasi dan collision, lalu gaya
+dikendalikan lewat script agar terasa arcade-realistic:
 
-1. Pasang **export templates** Godot dan konfigurasi Android SDK/JDK di
-   *Editor Settings → Export → Android*.
-2. Buka **Project → Export → Add… → Android**.
-3. Isi package name (misalnya `com.khafidzamrdn.skate`), lalu export APK/AAB.
+- **Push** menambah gaya maju yang mengecil mendekati kecepatan maksimum.
+- **Momentum** dijaga dengan damping linear rendah; rolling friction menghentikan
+  board secara bertahap.
+- **Brake** memberi gaya berlawanan arah gerak, lalu beralih ke mundur saat
+  kecepatan hampir nol.
+- **Steering** memakai torsi Y yang skala dengan kecepatan; yaw rate dibatasi
+  agar tidak berputar liar.
+- **Stabilizer** menjaga board tetap tegak tanpa menghilangkan kemiringan ramp.
+- **Roda** hanya visual: rotasi dihitung dari kecepatan maju / radius roda.
 
-Project sudah disetel ke renderer `mobile` dan orientasi landscape, sehingga
-langsung siap untuk build Android setelah toolchain terpasang.
+Parameter utama ada di `Skateboard` (Inspector):
+
+| Parameter | Default | Fungsi |
+| --- | --- | --- |
+| `push_force` | 34.0 | Gaya dorong |
+| `brake_force` | 42.0 | Gaya pengereman |
+| `max_speed` | 8.5 m/s | Batas kecepatan maju |
+| `reverse_max_speed` | 2.5 m/s | Batas kecepatan mundur |
+| `steer_torque` | 3.2 | Kekuatan belok |
+| `max_yaw_rate` | 1.5 rad/s | Batas putaran yaw |
+| `ground_friction` | 1.8 | Gesekan saat hampir berhenti |
+| `rolling_friction` | 0.35 | Perlambatan saat meluncur |
 
 ## Struktur Project
 
 ```text
 res://
-├── project.godot
-├── icon.svg
+├── project.godot                  # input actions, physics, mobile renderer
 ├── scenes/
-│   ├── main.tscn                      # entry scene: arena + board + skater + HUD
-│   ├── characters/
-│   │   └── skater.tscn                # mannequin 3D modular
-│   ├── skateboard/
-│   │   └── skateboard.tscn            # deck, truck, axle, 4 roda
-│   └── environment/
-│       └── test_arena.tscn            # lantai, cahaya, sky, kamera orbit
+│   ├── main.tscn                  # arena + board + skater + HUD/touch controls
+│   ├── characters/skater.tscn     # mannequin modular Phase 1
+│   ├── skateboard/skateboard.tscn # RigidBody3D, deck, truck, 4 roda
+│   └── environment/test_arena.tscn# lantai 60×60, ramp, cahaya, kamera
 ├── scripts/
-│   ├── main.gd
-│   ├── character/
-│   │   └── skater_rig.gd              # registry joint + reset pose
-│   ├── skateboard/
-│   │   └── skateboard.gd              # akses roda + API spin
-│   └── environment/
-│       └── orbit_camera.gd            # kamera showcase
-├── materials/
-│   ├── character_skin.tres
-│   ├── character_joint.tres
-│   ├── deck_wood.tres
-│   ├── grip_tape.tres
-│   ├── truck_metal.tres
-│   ├── wheel_urethane.tres
-│   └── concrete_floor.tres
-└── assets/                            # disiapkan untuk aset fase berikutnya
+│   ├── main.gd                    # wiring kamera, HUD, tombol sentuh, pose
+│   ├── character/skater_rig.gd    # joint rig + pose riding
+│   ├── skateboard/skateboard.gd   # fisika, steering, roda, debug
+│   └── environment/follow_camera.gd
+├── materials/                     # 7 material polos
+└── assets/                        # disiapkan untuk fase berikutnya
 ```
 
-## Struktur Node Karakter
-
-`Skater` adalah `Node3D` dengan pivot terpisah agar siap dianimasikan:
+### Node penting
 
 ```text
-Skater
-└── Hips
-    ├── PelvisMesh
-    ├── Torso
-    │   ├── TorsoMesh
-    │   ├── Neck
-    │   │   └── Head
-    │   │       └── HeadMesh
-    │   ├── ShoulderJointL/R
-    │   ├── UpperArmL/R
-    │   │   ├── UpperArmMesh
-    │   │   ├── ElbowJoint
-    │   │   └── LowerArm
-    │   │       ├── LowerArmMesh
-    │   │       └── Hand
-    │   │           └── HandMesh
-    ├── HipJointL/R
-    └── UpperLegL/R
-        ├── UpperLegMesh
-        ├── KneeJoint
-        └── LowerLeg
-            ├── LowerLegMesh
-            └── Foot
-                └── FootMesh
+Main
+├── TestArena (floor, ramp, sun, Camera3D)
+├── Skateboard (RigidBody3D)
+│   ├── CollisionShape3D
+│   ├── GroundRay (RayCast3D)
+│   ├── SkaterMount (Marker3D)
+│   │   └── Skater
+│   ├── Deck / Trucks / Wheels
+└── HUD (Title, Hint, DebugLabel, Controls)
 ```
 
-Rotasi dilakukan pada pivot (`UpperArm`, `LowerArm`, `UpperLeg`, `LowerLeg`,
-`Hand`, `Foot`), bukan pada mesh. Joint sphere memberi penanda visual pada bahu,
-siku, pinggul, dan lutut.
+Karakter adalah child dari `Skateboard/SkaterMount`, sehingga selalu mengikuti
+posisi dan rotasi board tanpa physics constraint tambahan. Pivot joint dari
+Phase 1 tetap dipakai untuk pose, sehingga animasi penuh bisa ditambahkan nanti.
 
-### API Rig
-
-```gdscript
-var rig: SkaterRig = $Skater
-
-rig.get_joint("head")          # Node3D
-rig.get_joint("lower_arm_l")   # Node3D
-rig.reset_pose()               # kembali ke A-pose awal
-```
-
-Key yang tersedia: `hips`, `torso`, `neck`, `head`, `upper_arm_l/r`,
-`lower_arm_l/r`, `hand_l/r`, `upper_leg_l/r`, `lower_leg_l/r`, `foot_l/r`.
-
-## Struktur Node Skateboard
-
-```text
-Skateboard
-├── Deck
-│   ├── DeckCenter / DeckNose / DeckTail
-│   └── GripCenter / GripNose / GripTail
-├── Trucks
-│   ├── FrontTruck → Baseplate, Hanger, Axle
-│   └── BackTruck  → Baseplate, Hanger, Axle
-└── Wheels
-    ├── WheelFrontLeft  → WheelMesh
-    ├── WheelFrontRight → WheelMesh
-    ├── WheelBackLeft   → WheelMesh
-    └── WheelBackRight  → WheelMesh
-```
-
-Setiap roda adalah `Node3D` pivot tersendiri dengan mesh silinder yang diputar
-90° pada sumbu Z. Rotasi roda di masa depan cukup dilakukan pada pivot `x`.
-
-### API Skateboard
+### API berguna
 
 ```gdscript
 var board: Skateboard = $Skateboard
-
-board.get_wheels()       # Array[Node3D]
+board.get_debug_data()      # speed, direction, grounded, rotation_y, velocity
+board.get_wheels()          # Array[Node3D]
 board.set_wheel_spin(0.0)
-board.add_wheel_spin(0.1)
 ```
 
-## Catatan Teknis
+## Pengujian
 
-- **Proporsi:** tinggi karakter ±1.77 m; deck 0.86 m (termasuk nose/tail),
-  lebar deck 0.22 m, wheelbase 0.42 m, roda radius 0.035 m.
-- **Orientasi:** sumbu panjang skateboard adalah Z. Di `main.tscn`, skater
-  diputar -90° pada Y agar berdiri menyamping seperti stance skateboard.
-- **Polygon:** semua primitive memakai segmen rendah (10–20) agar ringan di
-  perangkat mobile.
-- **Tanpa aset eksternal:** seluruh model dan warna dibuat secara prosedural.
-- **Fisika & animasi belum ada** sesuai batasan Phase 1.
+Divalidasi headless dengan **Godot 4.7.2** (Linux/Termux):
 
-## Rencana Fase Berikutnya
+- Import project dan main scene berjalan tanpa error.
+- `gdlint` bersih.
+- Smoke test fisika: dorongan, momentum, steering, brake, roda, rider, kamera.
+- Reverse test: mundur mencapai 2,2 m/s dan melambat setelah input dilepas.
+- Ramp test: board naik ke ±0,46 m, pitch ±7,8°, kembali ke lantai, tidak terbalik.
 
-1. Uji pose rig dan tambahkan idle/riding animation.
-2. Pasang `RigidBody3D`/`CharacterBody3D` dan collision shape.
-3. Kontrol dasar, kecepatan, dan rotasi roda.
-4. Ollie dan trik dasar setelah fisika stabil.
+Hasil numerik utama:
+
+```text
+speed after push:   5.17 m/s
+speed after coast:  4.38 m/s   (1 detik tanpa input)
+heading delta:      60.0°      (1 detik belok)
+max rider offset:   0.000 m
+camera distance:    4.88–6.06 m
+```
+
+## Export ke Android
+
+1. Pasang export templates Godot dan konfigurasi Android SDK/JDK.
+2. **Project → Export → Add… → Android**.
+3. Isi package name, lalu export APK/AAB.
+
+Project sudah memakai renderer `mobile`, orientasi landscape, collision shape
+sederhana, dan update HUD debug 10×/detik agar ringan di perangkat menengah.
+
+## Batasan Phase 2
+
+- Belum ada ollie, kickflip, grind, atau skor.
+- Roda memakai rotasi visual, bukan simulasi suspensi/roda fisik terpisah.
+- Belum ada reset otomatis jika board keluar arena.

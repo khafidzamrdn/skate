@@ -1,10 +1,18 @@
-[gd_scene load_steps=14 format=3]
+[gd_scene load_steps=16 format=3]
 
 [ext_resource type="Script" path="res://scripts/skateboard/skateboard.gd" id="1_script"]
 [ext_resource type="StandardMaterial3D" path="res://materials/deck_wood.tres" id="2_deck"]
 [ext_resource type="StandardMaterial3D" path="res://materials/grip_tape.tres" id="3_grip"]
 [ext_resource type="StandardMaterial3D" path="res://materials/truck_metal.tres" id="4_truck"]
 [ext_resource type="StandardMaterial3D" path="res://materials/wheel_urethane.tres" id="5_wheel"]
+
+[sub_resource type="PhysicsMaterial" id="PhysicsMaterial_board"]
+friction = 0.02
+rough = false
+bounce = 0.0
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_body"]
+size = Vector3(0.24, 0.12, 0.86)
 
 [sub_resource type="BoxMesh" id="BoxMesh_deck"]
 size = Vector3(0.22, 0.022, 0.56)
@@ -38,8 +46,29 @@ height = 0.038
 radial_segments = 20
 rings = 1
 
-[node name="Skateboard" type="Node3D"]
+[node name="Skateboard" type="RigidBody3D"]
+mass = 4.0
+physics_material_override = SubResource("PhysicsMaterial_board")
+center_of_mass_mode = 1
+center_of_mass = Vector3(0, -0.04, 0)
+continuous_cd = true
+contact_monitor = true
+max_contacts_reported = 8
+linear_damp = 0.05
+linear_damp_mode = 1
+angular_damp = 2.0
 script = ExtResource("1_script")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="."]
+position = Vector3(0, -0.045, 0)
+shape = SubResource("BoxShape3D_body")
+
+[node name="GroundRay" type="RayCast3D" parent="."]
+position = Vector3(0, -0.02, 0)
+target_position = Vector3(0, -0.16, 0)
+enabled = true
+
+[node name="SkaterMount" type="Marker3D" parent="."]
 
 [node name="Deck" type="Node3D" parent="."]
 

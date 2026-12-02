@@ -11,10 +11,9 @@ script = ExtResource("1_main")
 [node name="TestArena" parent="." instance=ExtResource("2_arena")]
 
 [node name="Skateboard" parent="." instance=ExtResource("4_board")]
-position = Vector3(0, 0.11, 0)
+position = Vector3(0, 0.12, 0)
 
-[node name="Skater" parent="." instance=ExtResource("3_skater")]
-position = Vector3(0, 0.125, 0)
+[node name="Skater" parent="Skateboard/SkaterMount" instance=ExtResource("3_skater")]
 rotation_degrees = Vector3(0, -90, 0)
 
 [node name="HUD" type="CanvasLayer" parent="."]
@@ -30,7 +29,7 @@ theme_override_colors/font_shadow_color = Color(0, 0, 0, 0.55)
 theme_override_constants/shadow_offset_x = 2
 theme_override_constants/shadow_offset_y = 2
 theme_override_font_sizes/font_size = 22
-text = "SKATEBOARD SIMULATOR — Phase 1 Prototype"
+text = "SKATEBOARD SIMULATOR — Phase 2 Prototype"
 
 [node name="Hint" type="Label" parent="HUD"]
 offset_left = 24.0
@@ -43,4 +42,87 @@ theme_override_colors/font_shadow_color = Color(0, 0, 0, 0.5)
 theme_override_constants/shadow_offset_x = 1
 theme_override_constants/shadow_offset_y = 1
 theme_override_font_sizes/font_size = 15
-text = "Drag to orbit the camera  •  Scroll to zoom"
+text = "W/Up: Push  •  S/Down: Brake  •  A/D or Left/Right: Steer"
+
+[node name="DebugLabel" type="Label" parent="HUD"]
+offset_left = 24.0
+offset_top = 84.0
+offset_right = 420.0
+offset_bottom = 220.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.9, 0.96, 0.9, 1)
+theme_override_colors/font_shadow_color = Color(0, 0, 0, 0.65)
+theme_override_constants/shadow_offset_x = 1
+theme_override_constants/shadow_offset_y = 1
+theme_override_font_sizes/font_size = 16
+text = "Speed: 0.0 km/h
+Direction: idle
+Grounded: true
+Rotation: 0.0°"
+
+[node name="Controls" type="Control" parent="HUD"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="LeftButton" type="Button" parent="HUD/Controls"]
+layout_mode = 1
+anchors_preset = 2
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = 40.0
+offset_top = -150.0
+offset_right = 160.0
+offset_bottom = -60.0
+grow_vertical = 0
+focus_mode = 0
+text = "LEFT"
+
+[node name="RightButton" type="Button" parent="HUD/Controls"]
+layout_mode = 1
+anchors_preset = 2
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = 180.0
+offset_top = -150.0
+offset_right = 300.0
+offset_bottom = -60.0
+grow_vertical = 0
+focus_mode = 0
+text = "RIGHT"
+
+[node name="BrakeButton" type="Button" parent="HUD/Controls"]
+layout_mode = 1
+anchors_preset = 3
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -300.0
+offset_top = -150.0
+offset_right = -180.0
+offset_bottom = -60.0
+grow_horizontal = 0
+grow_vertical = 0
+focus_mode = 0
+text = "BRAKE"
+
+[node name="PushButton" type="Button" parent="HUD/Controls"]
+layout_mode = 1
+anchors_preset = 3
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -160.0
+offset_top = -150.0
+offset_right = -40.0
+offset_bottom = -60.0
+grow_horizontal = 0
+grow_vertical = 0
+focus_mode = 0
+text = "PUSH"
