@@ -207,6 +207,12 @@ APK rilis resmi dibuat oleh `.github/workflows/release.yml`, ditandatangani
 dengan release keystore, lalu ditempel ke **GitHub Releases**. Karena selalu
 memakai key yang sama, versi baru bisa dipasang sebagai update tanpa uninstall.
 
+Rilis terbaru: <https://github.com/khafidzamrdn/skate/releases/latest>
+
+> APK debug dan APK release memakai signing key berbeda. Jika sebelumnya sudah
+> memasang APK debug, uninstall dulu sebelum memasang APK release. Setelah itu,
+> update release berikutnya cukup dipasang langsung di atas versi release lama.
+
 Cara membuat rilis:
 
 ```bash
