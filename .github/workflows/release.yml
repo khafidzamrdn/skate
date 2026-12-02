@@ -139,12 +139,18 @@ jobs:
       - name: Verify APK signature and package
         env:
           APK: ${{ steps.export.outputs.apk }}
+          VERSION_NAME: ${{ steps.version.outputs.name }}
         run: |
           set -euo pipefail
           BUILD_TOOLS="$(find /usr/lib/android-sdk/build-tools -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)"
           test -n "${BUILD_TOOLS}"
           "${BUILD_TOOLS}/apksigner" verify --verbose --print-certs "${APK}"
-          "${BUILD_TOOLS}/aapt" dump badging "${APK}" | grep -E '^package:|^application-label:'
+
+          # aapt on newer templates prints a non-fatal warning to stderr.
+          AAPT_OUTPUT="$("${BUILD_TOOLS}/aapt" dump badging "${APK}" 2>&1 || true)"
+          echo "${AAPT_OUTPUT}" | grep -E '^package:|^application-label:'
+          echo "${AAPT_OUTPUT}" | grep -q "package: name='com.khafidzamrdn.skate'"
+          echo "${AAPT_OUTPUT}" | grep -q "versionName='${VERSION_NAME}'"
 
       - name: Upload release APK artifact
         uses: actions/upload-artifact@v7
