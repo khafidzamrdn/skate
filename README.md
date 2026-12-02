@@ -1,52 +1,63 @@
-# Skateboard Simulator — Sunset Plaza (Phase 4)
+# Skateboard Simulator — Sunset Plaza (0.6.0)
 
-Versi saat ini: **0.5.0**
+Versi saat ini: **0.6.0**
 
 Prototype game skateboard 3D untuk Android menggunakan **Godot 4** dan **GDScript**.
-Phase 1 membangun karakter, skateboard, dan arena. Phase 2 menambahkan fisika
-gerak, steering, momentum, pengereman, roda berputar, kamera follow, dan kontrol
-layar sentuh. Phase 3 menambahkan deteksi tanah empat roda, physics interpolation,
-fisika jatuh yang natural, kamera third-person berbasis **Phantom Camera v0.12**,
-reset, pause, serta pipeline build APK di GitHub Actions. Phase 4 memperluas dunia
-menjadi **Sunset Plaza**: plaza 130×100 m dengan zona Bowlpark dan Warehouse
-modular, collider trimesh otomatis, rail dekoratif, serta ollie dan kickflip
-sederhana.
+Peta **Sunset Plaza** dipertahankan, tetapi seluruh karakter dan fisika papan kini
+memakai player subsystem dari
+[`3deric/godot-skateboarding-game`](https://github.com/3deric/godot-skateboarding-game)
+(MIT, `Copyright (c) 2024 Eric Schubert`): `CharacterBody3D` dengan state machine,
+tricks, grind, animasi skeleton, ragdoll, dan kustomisasi karakter.
 
-Grind, sistem skor, dan combo belum ada.
+Kamera third-person berbasis **Phantom Camera v0.12**, HUD, tombol sentuh, reset,
+pause, dan pipeline build APK Android tetap dikelola oleh project ini.
 
-## Status Phase 4
+## Perubahan 0.6.0
 
-- [x] Skateboard `RigidBody3D` dengan dorongan, pengereman, dan batas kecepatan.
-- [x] Momentum dan gesekan: board melambat bertahap saat input dilepas.
-- [x] Steering berbasis kecepatan dengan yaw rate yang dibatasi.
-- [x] Gerak maju dan mundur (tahan Brake saat berhenti untuk mundur).
-- [x] Empat roda berputar sesuai jarak tempuh, tetap menempel di truck.
-- [x] Karakter terkunci di atas deck dan ikut orientasi board.
-- [x] Pose riding dinamis: badan miring saat belok dan menyesuaikan akselerasi.
-- [x] Jatuh natural: board bebas roll/tumble di udara tanpa berubah heading sendiri.
-- [x] CameraRig terpisah berbasis Phantom Camera v0.12: follow, look-at, collision, dan shake.
-- [x] Follow dinamis berdasarkan posisi dan kecepatan, plus look-ahead momentum.
-- [x] Jarak kamera membesar saat cepat dan mengecil saat berhenti.
-- [x] Heading halus mengikuti arah perjalanan, dibekukan saat airborne.
-- [x] Jump follow dengan damping vertikal dan landing recovery yang halus.
-- [x] Shake ringan saat landing keras, dengan trauma yang mereda otomatis.
-- [x] Kamera semi-dinamis: kembali ke belakang board saat berjalan, tetap bisa diputar saat diam.
-- [x] Zoom kamera (scroll/pinch) dan putar sudut pandang (drag), plus double-tap reset.
-- [x] Kamera collision agar tidak menembus lantai, ramp, atau dinding arena.
-- [x] Input abstraction untuk keyboard dan tombol sentuh.
-- [x] HUD debug: kecepatan, arah, kontak roda, dan rotasi board.
+- Fisika papan `RigidBody3D` lama diganti dengan controller skater dari
+  `3deric/godot-skateboarding-game`.
+- State machine lengkap: `Player_Reset`, `Player_Setup`, `Player_Ground`,
+  `Player_Air`, `Player_Fall`, `Player_Grind`, `Player_Lip`, `Player_Pipe`,
+  `Player_Pipesnap`, dan `Player_Manual`.
+- Ollie, kickflip/heelflip, grab, grind, lip stall, combo, dan skor memakai
+  implementasi asli repo tersebut.
+- Animasi skeleton, ragdoll saat jatuh, serta kustomisasi pakaian/warna ikut
+  diporting ke `Assets/Characters/` dan `Scripts/Player/`.
+- Rail `_Rail_*` dari peta sekarang punya collision layer 8 dan grup `rampRail`,
+  sehingga bisa dipakai untuk grind.
+- Collider peta dikelompokkan menjadi `floor`, `wall`, dan `pipe` agar controller
+  bisa membedakan permukaan.
+- Kamera, tombol mobile, debug HUD, reset, dan pause diadaptasi ke API skater baru.
+- Smoke test ditulis ulang untuk fisika baru: **87 check**.
+
+## Status
+
+- [x] Player lengkap dari `3deric/godot-skateboarding-game` (MIT).
+- [x] `CharacterBody3D` dengan surface check, alignment, dan wall bounce.
+- [x] Push, brake, steering, dan momentum lewat state `Player_Ground`.
+- [x] Ollie saat tombol Jump dilepas; tahan Jump untuk menambah dorongan.
+- [x] Flip dan grab di udara, termasuk pemilihan trick dari input buffer.
+- [x] Grind dan lip stall pada rail `rampRail` serta pipa.
+- [x] Fall/ragdoll, reset otomatis ke ground terakhir, dan recovery.
+- [x] Animasi skeleton, blend pose, dan visual balance saat grind.
+- [x] Kustomisasi karakter (warna, decal, mesh) tersedia lewat autoload
+  `CustomizationManager`.
 - [x] Peta modular **Sunset Plaza** 130×100 m dengan bowl, street section, pad,
   bank, dan dinding pembatas.
-- [x] Zona Bowlpark dan Warehouse dari `3deric/godot-skateboarding-game` (MIT),
-  dengan collider trimesh yang dibuat saat runtime dari mesh `_Col_*`.
-- [x] Rail dekoratif dari mesh `_Rail_*` memakai `Path3D` + `CSGPolygon3D`.
+- [x] Zona Bowlpark dan Warehouse dari repo yang sama, dengan collider trimesh
+  yang dibuat saat runtime dari mesh `_Col_*`.
+- [x] Rail dari mesh `_Rail_*` memakai `Path3D` + `CSGPolygon3D` dan bisa digrind.
 - [x] Spawn point peta lewat grup `board_spawn`, dipakai saat start dan reset.
-- [x] Ollie saat grounded dan kickflip sekali per lompatan saat airborne.
-- [x] Deteksi tanah satu ray per roda; board dianggap grounded saat ≥ 2 roda kena.
-- [x] Physics interpolation dan timestep tetap 60 Hz agar gerak tidak bergetar.
+- [x] Kamera Phantom third-person: follow, look-at, collision, look-ahead, dan shake.
+- [x] Jarak kamera membesar saat cepat dan mengecil saat berhenti.
+- [x] Kamera semi-dinamis: kembali ke belakang skater saat berjalan, tetap bisa
+  diputar saat diam.
+- [x] Zoom kamera (scroll/pinch), orbit (drag), dan double-tap reset tampilan.
 - [x] Tombol/keyboard reset dan pause, plus overlay pause.
+- [x] HUD trick/combo/skor dari repo asli (`IngameHud`).
 - [x] Smoke test headless yang otomatis gagal jika ada regresi.
 - [x] Workflow GitHub Actions untuk test dan export APK debug Android.
+- [x] Workflow rilis bertanda tangan untuk tag `v*`.
 
 ## Kontrol
 
@@ -56,14 +67,19 @@ Grind, sistem skor, dan combo belum ada.
 | Brake / mundur | `S` atau `↓` | tombol **BRAKE** |
 | Belok kiri | `A` atau `←` | tombol **LEFT** |
 | Belok kanan | `D` atau `→` | tombol **RIGHT** |
-| Ollie / kickflip | `Space` | tombol **OLLIE** |
-| Putar kamera | klik-kanan + drag | geser satu jari |
+| Push + ollie | tahan lalu lepas `Space` | tombol **JUMP** |
+| Flip (kickflip/heelflip) | `F` | tombol **FLIP** |
+| Grab (melon/indy) | `G` | tombol **GRAB** |
+| Grind / lip stall | `X` | tombol **GRIND** |
+| Putar kamera | klik + drag | geser satu jari |
 | Zoom kamera | scroll mouse | pinch dua jari |
 | Reset tampilan kamera | double-click | double-tap |
-| Reset board | `R` | tombol **RESET** |
+| Reset skater | `R` | tombol **RESET** |
 | Pause / resume | `Esc` atau `P` | tombol **PAUSE** |
 
-Tahan **BRAKE** saat board hampir diam untuk bergerak mundur (maks. 2,5 m/s).
+Tahan **Jump** di tanah untuk menambah dorongan, lalu lepas untuk ollie. Di udara,
+**Flip** dan **Grab** memilih trick berdasarkan input buffer; arahkan dengan
+**Left**/**Right** untuk memutar badan.
 
 ## Menjalankan Prototype
 
@@ -89,80 +105,87 @@ tempat agar layout mudah diubah.
   kicker, funbox, rail, dan pipa. Shell dinding luar `WarehouseWallA_*`
   disembunyikan agar bangunan menjadi area terbuka yang menyambung ke plaza.
 - **Features** tambahan: tiga pad, tiga bank miring, dan dinding batas.
-- **SpawnPoint** di `(2.5, 0.12, -38)` menghadap +Z. Skateboard membaca marker
-  ini lewat grup `board_spawn` saat start dan reset.
+- **SpawnPoint** di `(2.5, 0.02, -38)` menghadap +Z. Skater membaca marker ini
+  lewat grup `board_spawn` saat start dan reset.
 
 Collider dibuat saat runtime: setiap mesh `_Col_Floor`, `_Col_Wall`, dan
 `_Col_Pipe` diubah menjadi `StaticBody3D` + `CollisionShape3D` trimesh, lalu mesh
-collider aslinya disembunyikan. Mesh `_Rail_*` diubah menjadi rail tipis
-dekoratif. Rail saat ini **tidak punya collision** karena sistem grind belum ada.
+collider aslinya disembunyikan. Body tersebut masuk grup `floor`, `wall`, atau
+`pipe` sesuai nama mesh. Mesh `_Rail_*` diubah menjadi rail tipis dengan
+`Path3D`, collision layer 8, dan grup `rampRail` supaya bisa digrind.
 
 Aset peta berasal dari
 [`3deric/godot-skateboarding-game`](https://github.com/3deric/godot-skateboarding-game)
 dengan lisensi MIT (`Copyright (c) 2024 Eric Schubert`). Teks lisensi lengkap ada
 di `assets/maps/LICENSE-3deric-godot-skateboarding-game.txt`.
 
-## Fisika
+## Fisika Skater
 
-Skateboard memakai `RigidBody3D` untuk gravitasi dan collision, lalu gaya
-dikendalikan lewat script agar terasa arcade-realistic:
+Skater adalah `CharacterBody3D` yang dijalankan oleh state machine. Transform
+terakhir yang valid disimpan sebagai titik reset, sehingga ragdoll atau jatuh
+bisa dikembalikan ke ground terakhir.
 
-- **Push** menambah gaya maju yang mengecil mendekati kecepatan maksimum.
-- **Momentum** dijaga dengan damping linear rendah; rolling friction menghentikan
-  board secara bertahap.
-- **Brake** memberi gaya berlawanan arah gerak, lalu beralih ke mundur saat
-  kecepatan hampir nol.
-- **Steering** memakai torsi Y yang skala dengan kecepatan; yaw rate dibatasi
-  agar tidak berputar liar. Steering hanya aktif saat board menyentuh tanah.
-- **Deteksi tanah** memakai empat `RayCast3D`, satu di bawah tiap roda. Board
-  dianggap grounded jika minimal dua roda menyentuh permukaan dan arah ray masih
-  menghadap ke tanah; ini mencegah board yang sudah miring dianggap berdiri.
-- **Stabilizer** hanya aktif saat grounded. Ia mengoreksi roll dan pitch relatif
-  normal tanah tanpa menambah torsi yaw, jadi board tidak otomatis belok saat
-  jatuh dan ramp tetap bisa dilewati.
-- **Saat airborne**, roll dan tumble dibiarkan bebas. Batas kecepatan, batas yaw,
-  dan steering tidak dipaksakan sampai roda menyentuh tanah lagi.
-- **Landing** menyerap sebagian spin (`landing_spin_absorb`) supaya tumble tidak
-  berlanjut liar setelah mendarat.
-- **Ollie** memberi impuls ke atas mengikuti normal tanah saat tombol trick
-  ditekan dan minimal dua roda menyentuh tanah.
-- **Kickflip** memberi angular impulse di sumbu panjang deck. Satu flip tersedia
-  per masa udara; menyentuh tanah lagi mengembalikan kesempatan flip berikutnya.
-- **Roda** hanya visual: rotasi dihitung dari kecepatan maju / radius roda.
-- **Physics interpolation** aktif dengan timestep tetap 60 Hz, sehingga gerak
-  board tetap halus di layar 90/120 Hz tanpa menaikkan beban fisika.
-- **Kamera** memakai **Phantom Camera v0.12** untuk follow, look-at, collision,
-  dan noise/shake. `SkateCameraRig` menambahkan logika skateboard di atasnya dan
-  membaca transform interpolasi board, bukan transform fisika mentah.
-- **Heading kamera** mengikuti arah perjalanan saat grounded, lalu dibekukan
-  saat airborne agar tumble tidak memutar layar.
-- **Jarak dinamis**: kamera menarik diri saat kecepatan naik dan kembali dekat
-  saat board melambat atau berhenti mendadak.
-- **Landing**: hard landing memicu shake ringan dan recovery jarak yang mereda
-  otomatis. Lompatan diikuti dengan damping vertikal agar tidak terasa kaku.
-- **Kamera semi-dinamis**: setelah pemain memutar kamera, tampilan bertahan
-  selama board diam. Saat board berjalan di atas kecepatan minimum, kamera
-  menunggu jeda singkat lalu perlahan kembali ke belakang board dan pitch awal.
-  Zoom yang dipilih pemain tetap dipertahankan.
-- **Reset** mengembalikan board ke titik spawn, menghapus kecepatan, dan
-  menyinkronkan ulang kamera.
+- **Ground** memakai `move_and_slide()` dengan dorongan `acc`, batas
+  `max_vel`, dan rotasi `rot`/`rot_kickturn`. Kecepatan ortogonal terhadap
+  permukaan dibuang agar papan mengikuti kontur ramp.
+- **Surface check** memakai `ShapeCast3D` dan grup `floor`/`wall`/`pipe`.
+  Pipa memindahkan skater ke state `Player_Pipe`, sedangkan kehilangan kontak
+  memindahkan ke `Player_Air`.
+- **Jump/Ollie** memberi `jump_vel` ke atas saat input Jump dilepas. Menahan
+  Jump di tanah menambah dorongan maju.
+- **Air** menerapkan gravitasi `GlobalSettings.GRAVITY`, rotasi `rot_jump`, dan
+  alignment bertahap ke `Vector3.UP`. Mendarat kembali ke `Player_Ground`.
+- **Fall/ragdoll** aktif saat skater keluar batas, kehilangan keseimbangan saat
+  grind, atau mendarat dengan orientasi buruk. `Player_Fall` mengaktifkan
+  simulasi physical bone, lalu `Player_Reset` mematikan simulasi dan memulihkan
+  transform terakhir.
+- **Grind** memakai `railing`/`rampRail` dengan `Path3D`: kecepatan diproyeksikan
+  ke tangent kurva, keseimbangan dikelola `balance_angle`, dan input Jump
+  melepaskan skater dari rail.
+- **Lip stall** dipilih otomatis saat dekat ujung pipa/rail yang cocok.
+- **Tricks** (ollie, kickflip, heelflip, melon, indy, fifty-fifty, boardslide,
+  frontside, backside, axlestall, blunt, nosestall) memiliki skor dan combo
+  cooldown. Hasilnya muncul di `TrickOverlay`.
+- **Animasi** mengikuti state dan kecepatan lewat `AnimationTree`; balance meter
+  muncul saat grind.
+- **Physics interpolation** tetap aktif dengan timestep 60 Hz.
 
-Parameter utama ada di `Skateboard` (Inspector):
+Parameter gerak ada di `Scripts/Settings/player_settings_default.tres` dan
+`Scripts/Player/player_settings.gd`:
 
 | Parameter | Default | Fungsi |
 | --- | --- | --- |
-| `push_force` | 34.0 | Gaya dorong |
-| `brake_force` | 42.0 | Gaya pengereman |
-| `max_speed` | 8.5 m/s | Batas kecepatan maju |
-| `reverse_max_speed` | 2.5 m/s | Batas kecepatan mundur |
-| `steer_torque` | 3.2 | Kekuatan belok |
-| `max_yaw_rate` | 1.5 rad/s | Batas putaran yaw |
-| `ground_friction` | 1.8 | Gesekan saat hampir berhenti |
-| `rolling_friction` | 0.35 | Perlambatan saat meluncur |
-| `air_angular_damp` | 0.08 | Redaman rotasi saat di udara |
-| `landing_spin_absorb` | 0.45 | Fraksi spin yang hilang saat mendarat |
-| `ollie_impulse` | 15.0 N·s | Impuls lompat saat grounded |
-| `flip_torque_impulse` | 0.22 | Angular impulse kickflip saat airborne |
+| `acc` | 0.1 | Dorongan per frame saat push |
+| `jump_vel` | 5.0 m/s | Kecepatan vertikal ollie |
+| `rot` | 4.0 | Kecepatan belok normal |
+| `rot_setup` | 3.0 | Kecepatan belok saat setup |
+| `rot_kickturn` | 6.0 | Kecepatan belok saat brake/kickturn |
+| `rot_jump` | 7.0 | Rotasi badan di udara |
+| `max_vel` | 12.0 m/s | Batas kecepatan |
+| `balance_threshold` | 4.0 | Batas keseimbangan grind |
+
+Konstanta global (gravitasi, alignment, kekuatan grind, dan lain-lain) ada di
+`Scripts/global_settings.gd`.
+
+## Kamera
+
+Kamera memakai **Phantom Camera v0.12** untuk follow third-person, collision
+`ShapeCast3D`, look-at, dan noise/shake. `SkateCameraRig` menambahkan logika
+skateboard di atasnya dan membaca transform interpolasi skater, bukan transform
+fisika mentah.
+
+- **Heading kamera** mengikuti arah perjalanan saat grounded, lalu dibekukan
+  saat airborne agar rotasi badan tidak memutar layar.
+- **Jarak dinamis**: kamera menarik diri saat kecepatan naik dan kembali dekat
+  saat skater melambat atau berhenti mendadak.
+- **Landing**: hard landing memicu shake ringan dan recovery jarak yang mereda
+  otomatis.
+- **Kamera semi-dinamis**: setelah pemain memutar kamera, tampilan bertahan
+  selama skater diam. Saat berjalan di atas kecepatan minimum, kamera menunggu
+  jeda singkat lalu perlahan kembali ke belakang skater dan pitch awal. Zoom yang
+  dipilih pemain tetap dipertahankan.
+- **Reset** mengembalikan skater ke titik spawn, menghapus kecepatan, dan
+  menyinkronkan ulang kamera.
 
 Parameter kamera ada di `CameraRig` (script `SkateCameraRig`):
 
@@ -170,7 +193,7 @@ Parameter kamera ada di `CameraRig` (script `SkateCameraRig`):
 | --- | --- | --- |
 | `follow_distance` | 4.8 m | Jarak orbit default |
 | `min_distance` / `max_distance` | 2.2 / 9.0 m | Batas zoom in/out |
-| `follow_height` | 0.95 m | Titik orbit di atas board |
+| `follow_height` | 0.95 m | Titik orbit di atas skater |
 | `look_height` | 0.85 m | Titik yang dijaga di tengah layar |
 | `horizontal_damping` / `vertical_damping` | 0.10 / 0.17 s | Damping follow Phantom |
 | `heading_smooth` | 4.0 | Kecepatan heading mengikuti arah gerak |
@@ -193,7 +216,7 @@ API kamera yang berguna: `zoom_by()`, `set_zoom_distance()`, `orbit_by()`,
 `get_pitch()`, `get_effective_distance()`, `get_shake_trauma()`, dan
 `get_phantom_camera()`.
 
-Sinyal `landing_impact(impact_speed, strength)` dipancarkan setiap kali board
+Sinyal `landing_impact(impact_speed, strength)` dipancarkan setiap kali skater
 mendarat cukup keras, sehingga efek lain (audio, partikel) bisa ditambahkan
 tanpa mengubah rig.
 
@@ -203,32 +226,43 @@ Rig memakai [Phantom Camera](https://github.com/ramokz/phantom-camera) **v0.12**
 (tag `v0.12`, commit `0094dde`, lisensi MIT) yang disalin ke
 `addons/phantom_camera/`. Folder contoh addon dihapus agar build Android tetap
 ringan. Addon terdaftar sebagai autoload `PhantomCameraManager` dan editor plugin
-di `project.godot`. Phantom menangani follow third-person, collision ShapeCast3D,
-look-at, dan noise; `SkateCameraRig` mengatur parameter dan perilaku skateboard.
+di `project.godot`.
 
 ## Struktur Project
 
 ```text
 res://
-├── project.godot                  # input actions, physics, Phantom autoload/plugin
-├── export_presets.cfg             # preset export Android debug
-├── .github/workflows/ci.yml       # test + build APK di GitHub Actions
+├── project.godot                  # autoload, input actions, physics, Phantom plugin
+├── export_presets.cfg             # preset export Android
+├── .github/workflows/ci.yml       # test + build APK debug
+├── .github/workflows/release.yml  # APK rilis bertanda tangan
 ├── addons/phantom_camera/         # Phantom Camera v0.12 (MIT, tanpa contoh)
 ├── tests/smoke_test.gd            # smoke test headless (exit code 1 jika gagal)
 ├── scenes/
-│   ├── main.tscn                  # Skatepark + board + skater + CameraRig + HUD
+│   ├── main.tscn                  # Skatepark + Player + CameraRig + HUD
 │   ├── maps/skatepark.tscn        # plaza, zona GLB, environment, sun, spawn
 │   ├── camera/skate_camera_rig.tscn # Camera3D + PhantomCameraHost + PhantomCamera3D
-│   ├── characters/skater.tscn     # mannequin modular Phase 1
-│   ├── skateboard/skateboard.tscn # RigidBody3D, deck, truck, 4 roda + 4 ray
-│   └── environment/test_arena.tscn# arena lama 60×60 (legacy, tidak dipakai main)
+│   ├── characters/player_character.tscn # skater lengkap (state machine, visual)
+│   └── ui/ingame_hud.tscn         # trick/combo/balance overlay
 ├── scripts/
-│   ├── main.gd                    # wiring kamera, HUD, tombol, reset, pause
+│   ├── main.gd                    # wiring player, kamera, HUD, tombol, reset, pause
 │   ├── map/skatepark_map.gd       # builder plaza, collider, rail, dan fitur
-│   ├── camera/skate_camera_rig.gd # logika kamera skateboard di atas Phantom
-│   ├── character/skater_rig.gd    # joint rig + pose riding
-│   └── skateboard/skateboard.gd   # fisika, steering, roda, ground rays, trick
-├── materials/                     # 7 material polos
+│   └── camera/skate_camera_rig.gd # logika kamera skateboard di atas Phantom
+├── Scripts/
+│   ├── Player/                    # controller, state, input, animasi, ragdoll
+│   ├── Tricks/                    # definisi trick (ollie, flip, grab, grind, lip)
+│   ├── UI/                        # ingame HUD, trick overlay, balance overlay
+│   ├── Settings/                  # player settings default
+│   ├── customization_manager.gd   # autoload kustomisasi karakter
+│   ├── character_states.gd        # autoload enum state
+│   ├── character_fall.gd          # logika fall/ragdoll
+│   ├── global_settings.gd         # konstanta fisika global
+│   ├── skate_trick.gd             # base class trick + skor
+│   └── skategame_helpers.gd       # helper physics/curve
+├── Assets/
+│   ├── Characters/                # mesh, tekstur, material, animasi skater
+│   └── UI/                        # ikon input, balance view, layar fail
+├── materials/                     # material plaza dan rail
 └── assets/
     └── maps/
         ├── bowlpark.glb           # zona bowl (MIT, 3deric)
@@ -247,46 +281,47 @@ Main
 │   ├── SpawnPoint (Marker3D, grup board_spawn)
 │   ├── Plaza (slab + dinding pembatas)
 │   └── Features (pad + bank)
-├── Skateboard (RigidBody3D)
-│   ├── CollisionShape3D
-│   ├── GroundRays (FrontLeft, FrontRight, BackLeft, BackRight)
-│   ├── SkaterMount (Marker3D)
-│   │   └── Skater
-│   ├── Deck / Trucks / Wheels
+├── Player (player_character.tscn)
+│   ├── Character (CharacterBody3D)
+│   │   ├── CollisionShape3D
+│   │   ├── Area3D (deteksi grind, layer/mask 8)
+│   │   ├── Area3DRBD (deteksi ragdoll)
+│   │   └── ShapeCast3D / ShapeCast3DGround
+│   ├── Character_Visual (skeleton, mesh, AnimationTree)
+│   └── Systems (state machine, animation, tricks, input, customization, fall)
 ├── CameraRig (Node3D, SkateCameraRig)
 │   ├── Camera3D
 │   │   └── PhantomCameraHost
 │   └── PhantomCamera3D (dipindah ke ShapeCast3D saat runtime)
-└── HUD (Title, Hint, DebugLabel, PauseLabel, Controls)
+├── HUD (Title, Hint, DebugLabel, PauseLabel, Controls)
+└── IngameHUDLayer / IngameHUD (trick, combo, balance, fail view)
 ```
 
 `Main` memakai `process_mode = ALWAYS` agar tombol pause dan input keyboard tetap
-bekerja saat tree di-pause. Skatepark, kamera, dan skateboard diatur `PAUSABLE`
+bekerja saat tree di-pause. Skatepark, player, kamera, dan HUD diatur `PAUSABLE`
 sehingga simulasi benar-benar berhenti saat pause.
-
-Karakter adalah child dari `Skateboard/SkaterMount`, sehingga selalu mengikuti
-posisi dan rotasi board tanpa physics constraint tambahan. Pivot joint dari
-Phase 1 tetap dipakai untuk pose, sehingga animasi penuh bisa ditambahkan nanti.
 
 ### API berguna
 
 ```gdscript
-var board: Skateboard = $Skateboard
-board.get_debug_data()       # speed, direction, grounded, grounded_wheels, ...
-board.get_wheels()           # Array[Node3D]
-board.get_ground_rays()      # Array[RayCast3D]
-board.get_grounded_wheels()  # 0..4
-board.is_grounded()          # true jika minimal 2 roda menyentuh tanah
-board.get_ground_normal()    # normal rata-rata permukaan
-board.reset_board()          # teleport ke spawn + hapus momentum
-board.set_wheel_spin(0.0)
+var character: CharacterController = $Player/Character
+character.is_grounded()            # wrapper is_on_floor()
+character.velocity                 # kecepatan CharacterBody3D
+character.balance_angle            # sudut keseimbangan saat grind
+character.Char_Statemachine.current_state.name
+character.Char_Tricks.current_trick
 
 var park: SkateparkMap = $Skatepark
-park.get_spawn_transform()   # Transform3D spawn untuk board
+park.get_spawn_transform()         # Transform3D spawn untuk skater
 park.has_zone("BowlparkZone")
 park.has_zone("StreetZone")
-park.collider_count          # jumlah StaticBody3D trimesh yang dibuat
-park.rail_count              # jumlah rail dekoratif yang dibuat
+park.collider_count                # jumlah StaticBody3D trimesh yang dibuat
+park.rail_count                    # jumlah rail yang dibuat
+
+var camera: SkateCameraRig = $CameraRig
+camera.get_camera()                # Camera3D aktif
+camera.get_phantom_camera()        # PhantomCamera3D
+camera.snap_to_target()
 ```
 
 ## Pengujian
@@ -300,54 +335,41 @@ godot --headless --path . --script res://tests/smoke_test.gd
 
 Test akan keluar dengan kode `1` jika ada yang gagal. Cakupannya:
 
-- Main scene, board, CameraRig, Phantom Camera, dan rider berhasil dimuat.
+- Main scene, player, `CharacterBody3D`, CameraRig, dan peta berhasil dimuat.
+- Semua input action baru (`Up`, `Down`, `Left`, `Right`, `Jump`, `Flip`,
+  `Grind`, `Grab`, reset, pause) terdaftar.
 - Peta Sunset Plaza memuat zona Bowlpark/Street, spawn di grup `board_spawn`,
-  plaza, features, collider trimesh, dan rail dekoratif.
-- Board mulai dan kembali ke spawn point peta setelah reset.
-- Phantom memakai third-person follow, target board, collision, dan look-ahead.
-- Empat ray tanah aktif dan keempat roda menyentuh lantai.
-- Push menambah kecepatan, batas kecepatan dipatuhi, dan arah maju benar.
-- Coasting melambat tetapi mempertahankan momentum.
-- Steering mengubah heading.
-- Reset mengembalikan posisi, kecepatan, spin roda, dan kamera.
-- Pause menghentikan simulasi dan overlay/ tombol berubah status.
-- Rider tetap menempel di `SkaterMount`.
-- Zoom kamera berubah, dibatasi min/max, dan reset tampilan mengembalikan default.
-- Orbit kamera mengubah yaw/pitch dan bisa dikembalikan ke belakang board.
-- Kamera kembali otomatis ke belakang board saat berjalan, tetapi orbit manual
-  tetap bertahan saat board diam.
-- Skenario idle, pelan, cepat, belok kiri/kanan, lompat, mendarat, dan berhenti
-  mendadak diperiksa langsung terhadap posisi/heading kamera.
+  plaza, features, collider trimesh, dan rail.
+- Collider peta masuk grup `floor`/`wall`/`pipe`; rail punya path dan layer 8.
+- Skater mulai di spawn, masuk `Player_Reset`, dan terlihat kamera.
+- Push menambah kecepatan, arah maju benar, dan skater tetap grounded.
+- Coasting mempertahankan momentum dan steering mengubah heading.
+- Ollie masuk `Player_Air`, menambah ketinggian, lalu mendarat kembali ke
+  `Player_Ground`.
+- Input Flip memulai air trick.
+- Reset mengembalikan posisi, kecepatan, state, dan kamera.
+- Pause menghentikan skater/kamera serta mengubah overlay/tombol.
+- Zoom, orbit, recenter otomatis, dan reset tampilan kamera bekerja.
 - Jarak kamera membesar saat cepat dan mengecil setelah berhenti.
-- Kamera mengikuti lompatan dan tetap menjaga board di frustum.
-- Hard landing memancarkan `landing_impact`, memulai shake, lalu mereda.
-- Kamera collision menarik diri di dekat dinding dan pulih setelah dinding hilang.
-- Board yang jatuh tidak terkunci roll dan tidak berubah heading sendiri.
-- Ollie mengangkat board dari tanah dan menambah ketinggian.
-- Trick saat airborne memulai spin di sumbu panjang deck dan memutar deck.
+- Kamera mengikuti lompatan dan tetap menjaga skater di frustum.
+- Hard landing memancarkan `landing_impact`, menambah recovery kamera, lalu
+  mereda.
 
-Validasi lokal dengan **Godot 4.7.2** (Linux/Termux): import bersih, `gdlint`
-bersih, `gdformat --check` bersih, dan **96/96** smoke check lulus. Hasil numerik
-utama:
+Validasi lokal dengan **Godot 4.7.2** (Linux/Termux): import bersih dan
+**87/87** smoke check lulus. Hasil numerik utama:
 
 ```text
 map colliders:       40
-decorative rails:    24
-speed after push:    5.17 m/s
-speed after coast:   4.69 m/s   (0,6 detik tanpa input)
-heading delta:       52.9°      (0,8 detik belok)
-cruise speed:        6.11 m/s
-effective distance:  4.80 -> 5.53 m  (diam -> cepat)
-camera distance:     5.26 -> 6.01 m  (diam -> cepat)
-jump camera Y:       3.00 -> 5.01 m
-collision distance:  5.26 -> 2.92 m  (dekat dinding)
-hard landing impact: 8.47 m/s
-shake trauma:        0.58
-ollie height:        0.09 -> 0.53 m
-flip angular speed:  7.89 rad/s
-grounded wheels:     4/4
-ground normal Y:     1.000
-fall heading turn:   0.00°      (0,5 detik di udara)
+grind rails:         24
+floor/wall/pipe:     29 / 16 / 9
+speed after push:    1.52 m/s
+speed after coast:   1.52 m/s
+heading delta:       176.7°     (0,8 detik belok)
+cruise speed:        2.38 m/s
+effective distance:  4.80 -> 4.95 m  (diam -> cepat)
+camera distance:     5.26 -> 5.40 m  (diam -> cepat)
+jump camera Y:       2.90 -> 5.36 m
+ollie height:        0.00 -> 0.60 m
 ```
 
 ## Build Android lewat GitHub Actions
@@ -389,12 +411,12 @@ Cara membuat rilis:
 
 ```bash
 # versi diambil dari tag, version code diambil dari nomor run Actions
-git tag v0.5.0
-git push origin v0.5.0
+git tag v0.6.0
+git push origin v0.6.0
 ```
 
 Workflow juga bisa dijalankan manual dari tab **Actions → Release → Run
-workflow**, dengan mengisi tag misalnya `v0.5.0`. Langkahnya:
+workflow**, dengan mengisi tag misalnya `v0.6.0`. Langkahnya:
 
 1. Decode keystore dari secret.
 2. Isi konfigurasi signing dan versi ke `export_presets.cfg` hanya di runner.
@@ -415,10 +437,34 @@ Keystore dan password **tidak pernah masuk repository**. Backup lokal ada di
 di tempat aman: kalau keystore hilang, update dengan package name yang sama
 tidak bisa ditimpa di perangkat.
 
-## Batasan Phase 4
+## Kredit dan Lisensi
 
-- Belum ada grind, skor, combo, atau variasi flip selain satu kickflip per lompatan.
-- Rail hanya dekoratif dan belum punya collision sampai sistem grind dibuat.
-- Roda memakai rotasi visual, bukan simulasi suspensi/roda fisik terpisah.
-- Reset masih manual; belum ada deteksi otomatis jika board keluar arena.
-- Belum ada audio, menu, atau penyimpanan progres.
+Player subsystem, mesh/tekstur karakter, animasi, trick, dan zona peta berasal
+dari [`3deric/godot-skateboarding-game`](https://github.com/3deric/godot-skateboarding-game)
+dengan lisensi MIT:
+
+```text
+MIT License
+
+Copyright (c) 2024 Eric Schubert
+```
+
+Teks lisensi lengkap ada di
+`assets/maps/LICENSE-3deric-godot-skateboarding-game.txt` dan berlaku untuk
+`Scripts/Player/`, `Scripts/Tricks/`, `Scripts/UI/`, `Assets/Characters/`,
+`Assets/UI/`, `scenes/characters/player_character.tscn`, serta zona peta yang
+dipotong dari repo tersebut.
+
+Phantom Camera memakai lisensi MIT dari
+[`ramokz/phantom-camera`](https://github.com/ramokz/phantom-camera).
+
+## Batasan 0.6.0
+
+- Belum ada menu utama, pemilihan level, atau layar kustomisasi karakter.
+- Kustomisasi karakter tersedia lewat API/autoload, belum lewat UI.
+- Skor dan combo tampil di HUD, tetapi belum disimpan atau dijadikan tantangan.
+- Reset masih manual; `Player_Fall` menangani keluar arena dan jatuh, tetapi
+  belum ada tombol "respawn" terpisah.
+- Belum ada audio atau penyimpanan progres.
+- Ukuran repository bertambah karena tekstur karakter resolusi tinggi
+  (`Assets/Characters/` sekitar 103 MB).

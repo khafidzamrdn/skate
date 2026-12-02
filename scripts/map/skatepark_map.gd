@@ -101,12 +101,28 @@ func _add_trimesh_collider(zone: Node3D, mesh_instance: MeshInstance3D) -> void:
 	body.collision_layer = 1
 	body.collision_mask = 0
 	body.transform = mesh_instance.transform
+	var surface_group := _collider_surface_group(String(mesh_instance.name))
+	if not surface_group.is_empty():
+		body.add_to_group(surface_group, true)
 	var collision := CollisionShape3D.new()
 	collision.name = "CollisionShape3D"
 	collision.shape = shape
 	body.add_child(collision)
 	zone.add_child(body)
 	collider_count += 1
+
+
+## The imported collider meshes are named `_Col_Floor`, `_Col_Wall`, or
+## `_Col_Pipe`. The skater controller uses these groups to tell floors, walls,
+## and transition pipes apart when it probes for surfaces.
+func _collider_surface_group(node_name: String) -> String:
+	if "_Col_Wall" in node_name:
+		return "wall"
+	if "_Col_Pipe" in node_name:
+		return "pipe"
+	if "_Col_Floor" in node_name:
+		return "floor"
+	return ""
 
 
 func _add_rail(zone: Node3D, mesh_instance: MeshInstance3D) -> void:
@@ -145,9 +161,13 @@ func _add_rail(zone: Node3D, mesh_instance: MeshInstance3D) -> void:
 			Vector2(RAIL_SIZE * 0.5, -RAIL_SIZE * 0.5),
 		]
 	)
-	# Rails are decorative until the trick/grind system exists, so they do not
-	# collide with the board or the camera.
-	rail.use_collision = false
+	# The skater controller detects grind rails through its layer-8 Area3D and
+	# the `rampRail` group. The rail itself stays on layer 8 only, so the skater
+	# and the camera pass through it until a grind actually starts.
+	rail.use_collision = true
+	rail.collision_layer = 8
+	rail.collision_mask = 0
+	rail.add_to_group("rampRail", true)
 	rail.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	rail.material = RAIL_METAL
 	path.add_child(rail)
@@ -227,28 +247,32 @@ func _add_boundary(parent: Node3D, bounds: Rect2) -> void:
 		"NorthWall",
 		Vector3(0.0, center_y, bounds.position.y - offset),
 		Vector3(x_size, WALL_HEIGHT, WALL_THICKNESS),
-		Vector3.ZERO
+		Vector3.ZERO,
+		"wall"
 	)
 	_add_box(
 		parent,
 		"SouthWall",
 		Vector3(0.0, center_y, bounds.position.y + bounds.size.y + offset),
 		Vector3(x_size, WALL_HEIGHT, WALL_THICKNESS),
-		Vector3.ZERO
+		Vector3.ZERO,
+		"wall"
 	)
 	_add_box(
 		parent,
 		"WestWall",
 		Vector3(bounds.position.x - offset, center_y, 0.0),
 		Vector3(WALL_THICKNESS, WALL_HEIGHT, z_size),
-		Vector3.ZERO
+		Vector3.ZERO,
+		"wall"
 	)
 	_add_box(
 		parent,
 		"EastWall",
 		Vector3(bounds.position.x + bounds.size.x + offset, center_y, 0.0),
 		Vector3(WALL_THICKNESS, WALL_HEIGHT, z_size),
-		Vector3.ZERO
+		Vector3.ZERO,
+		"wall"
 	)
 
 
@@ -291,7 +315,12 @@ func _add_bank(
 
 
 func _add_box(
-	parent: Node3D, box_name: String, center: Vector3, size: Vector3, rotation_degrees: Vector3
+	parent: Node3D,
+	box_name: String,
+	center: Vector3,
+	size: Vector3,
+	rotation_degrees: Vector3,
+	surface_group: String = "floor"
 ) -> void:
 	var body := StaticBody3D.new()
 	body.name = box_name
@@ -299,6 +328,8 @@ func _add_box(
 	body.rotation_degrees = rotation_degrees
 	body.collision_layer = 1
 	body.collision_mask = 0
+	if not surface_group.is_empty():
+		body.add_to_group(surface_group, true)
 
 	var collision := CollisionShape3D.new()
 	collision.name = "CollisionShape3D"

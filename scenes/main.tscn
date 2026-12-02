@@ -2,9 +2,9 @@
 
 [ext_resource type="Script" path="res://scripts/main.gd" id="1_main"]
 [ext_resource type="PackedScene" path="res://scenes/maps/skatepark.tscn" id="2_arena"]
-[ext_resource type="PackedScene" path="res://scenes/characters/skater.tscn" id="3_skater"]
-[ext_resource type="PackedScene" path="res://scenes/skateboard/skateboard.tscn" id="4_board"]
+[ext_resource type="PackedScene" path="res://scenes/characters/player_character.tscn" id="3_player"]
 [ext_resource type="PackedScene" path="res://scenes/camera/skate_camera_rig.tscn" id="5_camera"]
+[ext_resource type="PackedScene" path="res://scenes/ui/ingame_hud.tscn" id="6_hud"]
 
 [node name="Main" type="Node3D"]
 process_mode = 3
@@ -13,12 +13,8 @@ script = ExtResource("1_main")
 [node name="Skatepark" parent="." instance=ExtResource("2_arena")]
 process_mode = 1
 
-[node name="Skateboard" parent="." instance=ExtResource("4_board")]
+[node name="Player" parent="." instance=ExtResource("3_player")]
 process_mode = 1
-position = Vector3(0, 0.12, 0)
-
-[node name="Skater" parent="Skateboard/SkaterMount" instance=ExtResource("3_skater")]
-rotation_degrees = Vector3(0, -90, 0)
 
 [node name="CameraRig" parent="." instance=ExtResource("5_camera")]
 process_mode = 1
@@ -41,7 +37,7 @@ text = "SKATEBOARD SIMULATOR — Sunset Plaza"
 [node name="Hint" type="Label" parent="HUD"]
 offset_left = 24.0
 offset_top = 48.0
-offset_right = 1180.0
+offset_right = 1256.0
 offset_bottom = 76.0
 mouse_filter = 2
 theme_override_colors/font_color = Color(0.82, 0.86, 0.9, 1)
@@ -49,12 +45,12 @@ theme_override_colors/font_shadow_color = Color(0, 0, 0, 0.5)
 theme_override_constants/shadow_offset_x = 1
 theme_override_constants/shadow_offset_y = 1
 theme_override_font_sizes/font_size = 14
-text = "W/Up: Push  •  S/Down: Brake  •  A/D: Steer  •  Space: Ollie/Flip  •  Drag: Orbit  •  Wheel/Pinch: Zoom  •  Double-tap: Reset view  •  R: Reset  •  Esc/P: Pause"
+text = "W/Up: Push  •  S/Down: Brake  •  A/D: Steer  •  Space: Jump / release to Ollie  •  F: Flip  •  G: Grab  •  X: Grind  •  Drag: Orbit  •  Wheel/Pinch: Zoom  •  R: Reset  •  Esc/P: Pause"
 
 [node name="DebugLabel" type="Label" parent="HUD"]
 offset_left = 24.0
 offset_top = 84.0
-offset_right = 420.0
+offset_right = 520.0
 offset_bottom = 220.0
 mouse_filter = 2
 theme_override_colors/font_color = Color(0.9, 0.96, 0.9, 1)
@@ -63,9 +59,9 @@ theme_override_constants/shadow_offset_x = 1
 theme_override_constants/shadow_offset_y = 1
 theme_override_font_sizes/font_size = 16
 text = "Speed: 0.0 km/h
-Direction: idle
-Grounded: true (4/4 wheels)
-Rotation: 0.0°"
+State: setup
+Grounded: true
+Balance: 0.0°"
 
 [node name="PauseLabel" type="Label" parent="HUD"]
 visible = false
@@ -104,10 +100,10 @@ layout_mode = 1
 anchors_preset = 2
 anchor_top = 1.0
 anchor_bottom = 1.0
-offset_left = 40.0
-offset_top = -150.0
-offset_right = 160.0
-offset_bottom = -60.0
+offset_left = 36.0
+offset_top = -156.0
+offset_right = 146.0
+offset_bottom = -86.0
 grow_vertical = 0
 focus_mode = 0
 text = "LEFT"
@@ -117,10 +113,10 @@ layout_mode = 1
 anchors_preset = 2
 anchor_top = 1.0
 anchor_bottom = 1.0
-offset_left = 180.0
-offset_top = -150.0
-offset_right = 300.0
-offset_bottom = -60.0
+offset_left = 156.0
+offset_top = -156.0
+offset_right = 266.0
+offset_bottom = -86.0
 grow_vertical = 0
 focus_mode = 0
 text = "RIGHT"
@@ -151,21 +147,21 @@ grow_horizontal = 0
 focus_mode = 0
 text = "PAUSE"
 
-[node name="TrickButton" type="Button" parent="HUD/Controls"]
+[node name="PushButton" type="Button" parent="HUD/Controls"]
 layout_mode = 1
 anchors_preset = 3
 anchor_left = 1.0
 anchor_top = 1.0
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = -450.0
-offset_top = -150.0
-offset_right = -330.0
-offset_bottom = -60.0
+offset_left = -434.0
+offset_top = -156.0
+offset_right = -324.0
+offset_bottom = -86.0
 grow_horizontal = 0
 grow_vertical = 0
 focus_mode = 0
-text = "OLLIE"
+text = "PUSH"
 
 [node name="BrakeButton" type="Button" parent="HUD/Controls"]
 layout_mode = 1
@@ -174,27 +170,81 @@ anchor_left = 1.0
 anchor_top = 1.0
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = -300.0
-offset_top = -150.0
-offset_right = -180.0
-offset_bottom = -60.0
+offset_left = -314.0
+offset_top = -156.0
+offset_right = -204.0
+offset_bottom = -86.0
 grow_horizontal = 0
 grow_vertical = 0
 focus_mode = 0
 text = "BRAKE"
 
-[node name="PushButton" type="Button" parent="HUD/Controls"]
+[node name="JumpButton" type="Button" parent="HUD/Controls"]
 layout_mode = 1
 anchors_preset = 3
 anchor_left = 1.0
 anchor_top = 1.0
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = -160.0
-offset_top = -150.0
-offset_right = -40.0
-offset_bottom = -60.0
+offset_left = -194.0
+offset_top = -156.0
+offset_right = -84.0
+offset_bottom = -86.0
 grow_horizontal = 0
 grow_vertical = 0
 focus_mode = 0
-text = "PUSH"
+text = "JUMP"
+
+[node name="FlipButton" type="Button" parent="HUD/Controls"]
+layout_mode = 1
+anchors_preset = 3
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -434.0
+offset_top = -76.0
+offset_right = -324.0
+offset_bottom = -6.0
+grow_horizontal = 0
+grow_vertical = 0
+focus_mode = 0
+text = "FLIP"
+
+[node name="GrindButton" type="Button" parent="HUD/Controls"]
+layout_mode = 1
+anchors_preset = 3
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -314.0
+offset_top = -76.0
+offset_right = -204.0
+offset_bottom = -6.0
+grow_horizontal = 0
+grow_vertical = 0
+focus_mode = 0
+text = "GRIND"
+
+[node name="GrabButton" type="Button" parent="HUD/Controls"]
+layout_mode = 1
+anchors_preset = 3
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -194.0
+offset_top = -76.0
+offset_right = -84.0
+offset_bottom = -6.0
+grow_horizontal = 0
+grow_vertical = 0
+focus_mode = 0
+text = "GRAB"
+
+[node name="IngameHUDLayer" type="CanvasLayer" parent="."]
+process_mode = 1
+layer = 10
+
+[node name="IngameHUD" parent="IngameHUDLayer" instance=ExtResource("6_hud")]

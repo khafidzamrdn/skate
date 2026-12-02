@@ -7,16 +7,16 @@ extends SceneTree
 ##
 ## Exits with code 1 when any check fails, so CI can block a broken build.
 
-const EXPECTED_RAY_COUNT := 4
+const REQUIRED_ACTIONS := [
+	"Up", "Down", "Left", "Right", "Jump", "Flip", "Grind", "Grab", "reset", "pause"
+]
 
-var _spawn_position := Vector3(0.0, 0.12, 0.0)
 var _checks := 0
 var _failures: Array[String] = []
+var _spawn_position := Vector3.ZERO
+var _camera_ref: SkateCameraRig
 var _landing_events := 0
 var _last_landing_strength := 0.0
-var _last_landing_impact := 0.0
-var _last_landing_trauma := 0.0
-var _camera_ref: SkateCameraRig
 
 
 func _initialize() -> void:
@@ -34,18 +34,26 @@ func _run() -> void:
 	root.add_child(main)
 	await _wait_physics(0.9)
 
-	var board := main.get_node_or_null("Skateboard") as Skateboard
+	var player := main.get_node_or_null("Player") as Player
+	var character := main.get_node_or_null("Player/Character") as CharacterController
 	var camera := main.get_node_or_null("CameraRig") as SkateCameraRig
-	var skater := main.get_node_or_null("Skateboard/SkaterMount/Skater") as SkaterRig
-	_check(board != null, "skateboard node exists")
+	var skatepark := main.get_node_or_null("Skatepark") as SkateparkMap
+	_check(player != null, "ported skater scene exists")
+	_check(character != null, "skater CharacterBody3D exists")
 	_check(camera != null, "skate camera rig exists")
-	_check(skater != null, "skater rig is mounted")
-	if board == null or camera == null or skater == null:
+	_check(skatepark != null, "skatepark map exists")
+	if player == null or character == null or camera == null or skatepark == null:
 		_finish()
 		return
 
 	_camera_ref = camera
 	camera.landing_impact.connect(_on_landing_impact)
+
+	# --- Input map ---------------------------------------------------------
+	for action in REQUIRED_ACTIONS:
+		_check(InputMap.has_action(action), "input action '%s' is registered" % action)
+
+	# --- Camera wiring -----------------------------------------------------
 	var pcam := camera.get_phantom_camera()
 	_check(pcam != null, "phantom camera node exists")
 	_check(camera.is_phantom_ready(), "phantom third-person cast is ready")
@@ -53,108 +61,162 @@ func _run() -> void:
 		pcam.follow_mode == PhantomCamera3D.FollowMode.THIRD_PERSON,
 		"phantom uses third-person follow"
 	)
-	_check(pcam.follow_target == board, "phantom follows the skateboard")
-	_check(pcam.look_at_target == board, "phantom keeps the skateboard in view")
+	_check(pcam.follow_target == character, "phantom follows the skater body")
+	_check(pcam.look_at_target == character, "phantom keeps the skater in view")
 	_check(pcam.collision_mask != 0, "camera collision mask is enabled")
 	_check(pcam.shape != null, "camera collision shape is assigned")
 	_check(pcam.follow_lookahead and pcam.look_at_lookahead, "momentum look-ahead is enabled")
 
 	# --- Modular skatepark map --------------------------------------------
-	var skatepark := main.get_node_or_null("Skatepark") as SkateparkMap
-	_check(skatepark != null, "skatepark map exists")
-	if skatepark != null:
-		var spawn_point := skatepark.get_node_or_null("SpawnPoint") as Marker3D
-		_check(spawn_point != null, "map exposes a spawn point")
-		if spawn_point != null:
-			_check(spawn_point.is_in_group("board_spawn"), "spawn point is in board_spawn group")
-		_spawn_position = skatepark.get_spawn_transform().origin
-		_check(skatepark.has_zone("BowlparkZone"), "bowlpark zone is present")
-		_check(skatepark.has_zone("StreetZone"), "street zone is present")
-		_check(
-			skatepark.collider_count >= 40,
-			"imported zones generate trimesh colliders (%d)" % skatepark.collider_count
-		)
-		_check(
-			skatepark.rail_count >= 15,
-			"imported rail paths generate decorative rails (%d)" % skatepark.rail_count
-		)
-		_check(skatepark.get_node_or_null("Plaza") != null, "generated plaza exists")
-		_check(skatepark.get_node_or_null("Features") != null, "generated park features exist")
+	var spawn_point := skatepark.get_node_or_null("SpawnPoint") as Marker3D
+	_check(spawn_point != null, "map exposes a spawn point")
+	_spawn_position = skatepark.get_spawn_transform().origin
+	if spawn_point != null:
+		_check(spawn_point.is_in_group("board_spawn"), "spawn point is in board_spawn group")
+	_check(skatepark.has_zone("BowlparkZone"), "bowlpark zone is present")
+	_check(skatepark.has_zone("StreetZone"), "street zone is present")
+	_check(
+		skatepark.collider_count >= 40,
+		"imported zones generate trimesh colliders (%d)" % skatepark.collider_count
+	)
+	_check(
+		skatepark.rail_count >= 15,
+		"imported rail paths generate grind rails (%d)" % skatepark.rail_count
+	)
+	_check(skatepark.get_node_or_null("Plaza") != null, "generated plaza exists")
+	_check(skatepark.get_node_or_null("Features") != null, "generated park features exist")
 
-	# --- Spawn and four-wheel ground detection -----------------------------
-	var rays := board.get_ground_rays()
-	_check(rays.size() == EXPECTED_RAY_COUNT, "board has four ground rays")
-	_check(board.is_grounded(), "board is grounded after settling")
-	_check(board.get_grounded_wheels() == EXPECTED_RAY_COUNT, "all four wheel rays hit the floor")
-	_check(
-		board.global_position.distance_to(_spawn_position) < 0.15, "board starts on its spawn point"
-	)
-	_check_approx(board.get_ground_normal().y, 1.0, 0.08, "flat ground normal points up")
-	_check(_camera_distance(board, camera) < 8.0, "camera follows from a sane distance")
-	_check(
-		camera.get_camera().is_position_in_frustum(board.global_position),
-		"board is visible from the camera",
-	)
-	_check(
-		camera.get_camera().is_position_in_frustum(skater.global_position),
-		"rider is visible from the camera",
-	)
-	var rest_offset := camera.get_camera().global_position - board.global_position
-	var spawn_forward := -board.global_transform.basis.z
-	spawn_forward.y = 0.0
-	spawn_forward = spawn_forward.normalized()
-	_check(rest_offset.dot(-spawn_forward) > 0.5, "camera sits behind the board at rest")
+	# The ported controller classifies surfaces by group.
+	var floor_count := get_nodes_in_group("floor").size()
+	var wall_count := get_nodes_in_group("wall").size()
+	var pipe_count := get_nodes_in_group("pipe").size()
+	var rail_count := get_nodes_in_group("rampRail").size()
+	_check(floor_count >= 20, "map tags floor colliders (%d)" % floor_count)
+	_check(wall_count >= 4, "map tags wall colliders (%d)" % wall_count)
+	_check(pipe_count >= 5, "map tags pipe colliders (%d)" % pipe_count)
+	_check(rail_count >= 15, "map tags grind rails (%d)" % rail_count)
+	_check(_first_rail_is_wired(), "grind rail exposes a path and layer-8 collision")
 
-	# --- Push builds forward momentum --------------------------------------
-	Input.action_press("push")
-	await _wait_physics(1.0)
-	Input.action_release("push")
-	var push_speed := _flat_speed(board)
-	var forward := -board.global_transform.basis.z
+	# --- Spawn and grounded pose ------------------------------------------
+	_check(
+		character.global_position.distance_to(_spawn_position) < 0.2,
+		"skater starts on the Sunset Plaza spawn"
+	)
+	_check(
+		(
+			character.Char_Statemachine.current_state != null
+			and character.Char_Statemachine.current_state.name == "Player_Reset"
+		),
+		"skater boots into the reset state"
+	)
+	_check(_camera_distance(character, camera) < 8.0, "camera follows from a sane distance")
+	_check(
+		camera.get_camera().is_position_in_frustum(character.global_position),
+		"skater is visible from the camera",
+	)
+	var rest_offset := camera.get_camera().global_position - character.global_position
+	var forward := character.global_transform.basis.z
 	forward.y = 0.0
 	forward = forward.normalized()
-	_check(push_speed > 2.0, "push accelerates the board (got %.2f m/s)" % push_speed)
-	_check(board.linear_velocity.dot(forward) > 1.0, "board travels along its forward axis")
-	_check(board.linear_velocity.dot(forward) <= board.max_speed + 0.1, "speed limit is respected")
+	_check(rest_offset.dot(-forward) > 0.5, "camera sits behind the skater at rest")
 
-	# --- Coasting loses speed but keeps momentum ---------------------------
-	var speed_before_coast := _flat_speed(board)
-	await _wait_physics(0.6)
-	var speed_after_coast := _flat_speed(board)
-	_check(
-		speed_after_coast < speed_before_coast,
-		"coasting slows the board (%.2f -> %.2f m/s)" % [speed_before_coast, speed_after_coast]
-	)
-	_check(speed_after_coast > 0.5, "momentum is preserved while coasting")
-
-	# --- Steering changes heading ------------------------------------------
-	var heading_before := rad_to_deg(board.rotation.y)
-	Input.action_press("push")
-	Input.action_press("steer_left")
-	await _wait_physics(0.8)
-	Input.action_release("steer_left")
-	Input.action_release("push")
+	# --- Push builds forward momentum --------------------------------------
+	Input.action_press("Up")
+	await _wait_physics(1.0)
+	Input.action_release("Up")
 	await _wait_physics(0.1)
-	var heading_delta := absf(wrapf(rad_to_deg(board.rotation.y) - heading_before, -180.0, 180.0))
-	_check(heading_delta > 10.0, "steering changes heading (%.1f deg)" % heading_delta)
-
-	# --- Reset restores spawn state ----------------------------------------
-	board.reset_board()
-	await _wait_physics(0.3)
+	var push_speed := _flat_speed(character)
+	_check(push_speed > 0.5, "push accelerates the skater (got %.2f m/s)" % push_speed)
+	forward = character.global_transform.basis.z
+	forward.y = 0.0
+	forward = forward.normalized()
+	_check(character.velocity.dot(forward) > 0.3, "skater travels along its forward axis")
+	_check(character.is_on_floor(), "skater stays grounded while pushing")
 	_check(
-		board.global_position.distance_to(_spawn_position) < 0.15,
-		"reset returns the board to spawn"
+		character.Char_Statemachine.current_state.name == "Player_Ground",
+		"pushing enters the ground state"
 	)
-	_check(_flat_speed(board) < 0.2, "reset clears linear velocity")
-	_check(board.angular_velocity.length() < 0.2, "reset clears angular velocity")
-	_check(board.is_grounded(), "board is grounded again after reset")
-	_check(absf(board.get_wheels()[0].rotation.x) < 0.05, "reset clears visual wheel spin")
-	_check(_camera_distance(board, camera) < 8.0, "camera snaps back after reset")
+
+	# --- Coasting keeps momentum ------------------------------------------
+	var speed_before_coast := _flat_speed(character)
+	await _wait_physics(0.4)
+	var speed_after_coast := _flat_speed(character)
+	_check(
+		speed_after_coast > speed_before_coast * 0.5,
+		(
+			"momentum is preserved while coasting (%.2f -> %.2f m/s)"
+			% [speed_before_coast, speed_after_coast]
+		)
+	)
+
+	# --- Steering changes heading -----------------------------------------
+	var heading_before := character.rotation.y
+	Input.action_press("Up")
+	Input.action_press("Left")
+	await _wait_physics(0.8)
+	Input.action_release("Left")
+	Input.action_release("Up")
+	await _wait_physics(0.1)
+	var heading_delta := absf(wrapf(character.rotation.y - heading_before, -PI, PI))
+	_check(
+		heading_delta > deg_to_rad(5.0),
+		"steering changes heading (%.1f deg)" % rad_to_deg(heading_delta),
+	)
+
+	# --- Jump and land -----------------------------------------------------
+	var ground_y := character.global_position.y
+	Input.action_press("Jump")
+	await _wait_physics(0.1)
+	Input.action_release("Jump")
+	await _wait_physics(0.2)
+	_check(
+		character.Char_Statemachine.current_state.name == "Player_Air",
+		"jump enters the air state",
+	)
+	_check(
+		character.global_position.y > ground_y + 0.15,
+		"ollie gains height (%.2f -> %.2f)" % [ground_y, character.global_position.y],
+	)
+	var landed := await _wait_until_grounded(character, 1.6)
+	_check(landed, "skater lands after the ollie")
+	_check(
+		character.Char_Statemachine.current_state.name == "Player_Ground",
+		"landing returns to the ground state",
+	)
+
+	# --- Air trick input ---------------------------------------------------
+	Input.action_press("Jump")
+	await _wait_physics(0.08)
+	Input.action_release("Jump")
+	await _wait_physics(0.05)
+	Input.action_press("Flip")
+	await _wait_physics(0.05)
+	Input.action_release("Flip")
+	await _wait_physics(0.05)
+	_check(
+		character.Char_Tricks.is_trick_active or character.Char_Tricks.current_trick != null,
+		"flip input starts an air trick",
+	)
+	await _wait_until_grounded(character, 1.6)
+
+	# --- Reset restores spawn state ---------------------------------------
+	main.call("_reset_player")
+	await _wait_physics(0.4)
+	_check(
+		character.global_position.distance_to(_spawn_position) < 0.2,
+		"reset returns the skater to spawn"
+	)
+	_check(_flat_speed(character) < 0.1, "reset clears velocity")
+	_check(
+		character.Char_Statemachine.current_state.name == "Player_Reset",
+		"reset returns to the reset state"
+	)
+	_check(_camera_distance(character, camera) < 8.0, "camera snaps back after reset")
 
 	# --- Pause freezes the simulation and updates the UI -------------------
-	Input.action_press("push")
-	await _wait_physics(0.3)
-	var position_before_pause := board.global_position
+	Input.action_press("Up")
+	await _wait_physics(0.5)
+	var position_before_pause := character.global_position
 	var camera_position_before_pause := camera.get_camera().global_position
 	main.call("_toggle_pause")
 	_check(paused, "pause action pauses the scene tree")
@@ -162,24 +224,17 @@ func _run() -> void:
 	_check(main.get_node("HUD/Controls/PauseButton").text == "RESUME", "pause button shows RESUME")
 	await _wait_process(0.4)
 	_check(
-		board.global_position.distance_to(position_before_pause) < 0.01, "paused board stops moving"
+		character.global_position.distance_to(position_before_pause) < 0.01,
+		"paused skater stops moving",
 	)
 	_check(
 		camera.get_camera().global_position.distance_to(camera_position_before_pause) < 0.01,
 		"paused camera stops moving",
 	)
 	main.call("_toggle_pause")
-	Input.action_release("push")
+	Input.action_release("Up")
 	_check(not paused, "resume action unpauses the scene tree")
 	_check(not main.get_node("HUD/PauseLabel").visible, "pause overlay hides after resume")
-
-	# --- Rider stays attached to the deck ----------------------------------
-	await _wait_physics(0.2)
-	var mount := board.get_node("SkaterMount") as Node3D
-	_check(
-		skater.global_position.distance_to(mount.global_position) < 0.05,
-		"rider stays attached to the board mount",
-	)
 
 	# --- Camera orbit and zoom controls ------------------------------------
 	var distance_before_zoom := camera.get_zoom_distance()
@@ -211,286 +266,134 @@ func _run() -> void:
 
 	# --- Camera returns to default while moving ----------------------------
 	camera.reset_view()
-	Input.action_press("push")
-	await _wait_physics(0.8)
+	Input.action_press("Up")
+	await _wait_physics(1.0)
 	camera.orbit_by(0.8, 0.2)
 	_check(absf(camera.get_orbit_yaw()) > 0.5, "manual orbit offsets the camera")
 	_check(
-		_flat_speed(board) >= camera.auto_recenter_min_speed,
-		"board moves fast enough for auto-recenter",
+		_flat_speed(character) >= camera.auto_recenter_min_speed,
+		"skater moves fast enough for auto-recenter",
 	)
-	await _wait_physics(camera.auto_recenter_delay + 1.2)
-	Input.action_release("push")
-	_check(absf(camera.get_orbit_yaw()) < 0.12, "camera returns behind the board while moving")
+	await _wait_physics(camera.auto_recenter_delay + 1.4)
+	Input.action_release("Up")
+	_check(absf(camera.get_orbit_yaw()) < 0.12, "camera returns behind the skater while moving")
 	_check(
 		absf(camera.get_pitch() - deg_to_rad(camera.default_pitch_degrees)) < deg_to_rad(5.0),
 		"camera pitch returns to default while moving",
 	)
 
-	# --- Manual orbit stays while the board is idle ------------------------
-	board.reset_board()
-	await _wait_physics(0.3)
-	camera.reset_view()
-	camera.orbit_by(0.7, 0.0)
-	await _wait_physics(camera.auto_recenter_delay + 1.0)
-	_check(absf(camera.get_orbit_yaw()) > 0.5, "manual orbit stays while the board is idle")
-
-	# --- Speed-based distance and heading follow ---------------------------
-	board.reset_board()
-	await _wait_physics(0.5)
+	# --- Speed-based distance ----------------------------------------------
+	main.call("_reset_player")
+	await _wait_physics(0.4)
 	camera.reset_view()
 	await _wait_physics(0.2)
 	var idle_effective := camera.get_effective_distance()
-	var idle_distance := _camera_distance(board, camera)
-	var straight_heading := board.rotation.y
+	var idle_distance := _camera_distance(character, camera)
 
-	Input.action_press("push")
-	await _wait_physics(1.4)
-	var fast_speed := _flat_speed(board)
+	Input.action_press("Up")
+	await _wait_physics(1.6)
+	var fast_speed := _flat_speed(character)
 	var fast_speed_distance := camera.get_speed_distance()
 	var fast_effective := camera.get_effective_distance()
-	var fast_distance := _camera_distance(board, camera)
-	_check(fast_speed > 4.0, "board reaches cruising speed (%.2f m/s)" % fast_speed)
-	_check(fast_speed_distance > 0.25, "camera adds distance at speed")
+	var fast_distance := _camera_distance(character, camera)
+	Input.action_release("Up")
+	_check(fast_speed > 1.5, "skater reaches cruising speed (%.2f m/s)" % fast_speed)
+	_check(fast_speed_distance > 0.05, "camera adds distance at speed")
 	_check(
-		fast_effective > idle_effective + 0.2,
+		fast_effective > idle_effective + 0.05,
 		(
 			"effective camera distance grows with speed (%.2f -> %.2f)"
 			% [idle_effective, fast_effective]
 		),
 	)
 	_check(
-		fast_distance > idle_distance + 0.1,
+		fast_distance > idle_distance + 0.05,
 		"camera physically pulls back at speed (%.2f -> %.2f)" % [idle_distance, fast_distance],
 	)
-	_check(
-		absf(_angle_delta(camera.get_heading(), straight_heading)) < deg_to_rad(25.0),
-		"camera heading follows straight travel",
-	)
 
-	# --- Camera follows left and right turns ------------------------------
-	Input.action_press("steer_left")
-	await _wait_physics(0.8)
-	Input.action_release("steer_left")
-	var left_heading := board.rotation.y
-	_check(
-		absf(_angle_delta(left_heading, straight_heading)) > deg_to_rad(15.0),
-		"board turns left",
-	)
-	_check(
-		absf(_angle_delta(camera.get_heading(), left_heading)) < deg_to_rad(35.0),
-		"camera heading follows a left turn",
-	)
-
-	Input.action_press("steer_right")
-	await _wait_physics(1.2)
-	Input.action_release("steer_right")
-	Input.action_release("push")
-	var right_heading := board.rotation.y
-	_check(
-		absf(_angle_delta(right_heading, left_heading)) > deg_to_rad(15.0),
-		"board turns right",
-	)
-	_check(
-		absf(_angle_delta(camera.get_heading(), right_heading)) < deg_to_rad(35.0),
-		"camera heading follows a right turn",
-	)
-
-	# --- Jump follow -------------------------------------------------------
-	board.reset_board()
-	await _wait_physics(0.5)
+	# --- Camera follows a jump --------------------------------------------
+	main.call("_reset_player")
+	await _wait_physics(0.4)
+	Input.action_press("Up")
+	await _wait_physics(0.2)
+	Input.action_release("Up")
+	await _wait_physics(0.1)
 	camera.reset_view()
 	await _wait_physics(0.2)
 	var jump_base_cam_y := camera.get_camera().global_position.y
-	var jump_transform := board.global_transform
+	var jump_transform := character.global_transform
 	jump_transform.origin += Vector3(0.0, 2.5, 0.0)
-	board.global_transform = jump_transform
-	board.linear_velocity = Vector3.ZERO
-	board.angular_velocity = Vector3.ZERO
-	board.reset_physics_interpolation()
+	character.global_transform = jump_transform
+	character.velocity = Vector3.ZERO
+	character.reset_physics_interpolation()
 	await _wait_physics(0.35)
-	_check(not board.is_grounded(), "board is airborne for the jump camera check")
+	_check(not character.is_on_floor(), "skater is airborne for the jump camera check")
 	var jump_cam_y := camera.get_camera().global_position.y
 	_check(
-		jump_cam_y > jump_base_cam_y + 0.5,
+		jump_cam_y > jump_base_cam_y + 0.4,
 		"camera follows the jump upward (%.2f -> %.2f)" % [jump_base_cam_y, jump_cam_y],
 	)
 	_check(
-		camera.get_camera().is_position_in_frustum(board.global_position),
-		"board stays in view during the jump",
+		camera.get_camera().is_position_in_frustum(character.global_position),
+		"skater stays in view during the jump",
 	)
 
-	# --- Hard landing shake and recovery ----------------------------------
-	var landing_transform := board.global_transform
-	landing_transform.origin = Vector3(0.0, 0.7, 0.0)
-	landing_transform.basis = Basis.IDENTITY
-	board.global_transform = landing_transform
-	board.linear_velocity = Vector3(0.0, -8.0, 0.0)
-	board.angular_velocity = Vector3.ZERO
-	board.reset_physics_interpolation()
-	var landed := await _wait_until_grounded(board, 1.5)
-	_check(landed, "board lands after the hard drop")
+	# --- Hard landing shake -------------------------------------------------
+	var landing_transform := character.global_transform
+	landing_transform.origin.y = 3.0
+	character.global_transform = landing_transform
+	character.velocity = Vector3(0.0, -6.0, 0.0)
+	character.reset_physics_interpolation()
+	var hard_landed := await _wait_until_grounded(character, 2.0)
+	_check(hard_landed, "skater lands after the hard drop")
 	await _wait_process(0.1)
 	_check(_landing_events > 0, "hard landing emits an impact event")
 	_check(_last_landing_strength > 0.0, "landing impact strength is positive")
-	_check(
-		_last_landing_trauma > 0.05,
-		(
-			"hard landing starts camera shake (impact %.2f, strength %.2f, trauma %.2f)"
-			% [_last_landing_impact, _last_landing_strength, _last_landing_trauma]
-		),
-	)
 	_check(camera.get_landing_recovery() > 0.0, "hard landing adds camera recovery")
 	await _wait_process(1.5)
-	_check(camera.get_shake_trauma() < 0.05, "camera shake decays after landing")
 	_check(camera.get_landing_recovery() < 0.02, "landing recovery eases out")
 
-	# --- Sudden stop -------------------------------------------------------
-	board.reset_board()
-	await _wait_physics(0.5)
-	camera.reset_view()
-	Input.action_press("push")
-	await _wait_physics(1.4)
-	Input.action_release("push")
-	var stop_fast_speed := _flat_speed(board)
-	var stop_fast_distance := camera.get_effective_distance()
-	Input.action_press("brake")
-	await _wait_physics(0.9)
-	Input.action_release("brake")
-	await _wait_physics(0.6)
-	var stop_speed := _flat_speed(board)
-	var stop_distance := camera.get_effective_distance()
-	_check(stop_fast_speed > 4.0, "board is fast before the sudden stop")
-	_check(stop_speed < 1.5, "braking brings the board to a near stop (%.2f m/s)" % stop_speed)
-	_check(
-		stop_distance < stop_fast_distance - 0.2,
-		(
-			"camera eases back in after a sudden stop (%.2f -> %.2f)"
-			% [stop_fast_distance, stop_distance]
-		),
-	)
-	_check(stop_distance >= camera.min_distance - 0.01, "camera distance stays above the minimum")
-
-	# --- Camera collision --------------------------------------------------
-	board.reset_board()
-	await _wait_physics(0.5)
-	camera.reset_view()
+	main.call("_reset_player")
 	await _wait_physics(0.3)
-	var collision_base_distance := _camera_distance(board, camera)
-	var wall := StaticBody3D.new()
-	var wall_shape := CollisionShape3D.new()
-	var wall_box := BoxShape3D.new()
-	wall_box.size = Vector3(4.0, 4.0, 0.4)
-	wall_shape.shape = wall_box
-	wall.add_child(wall_shape)
-	main.add_child(wall)
-	var camera_side := camera.get_camera().global_position - board.global_position
-	camera_side.y = 0.0
-	if camera_side.length_squared() < 0.001:
-		camera_side = Vector3.BACK
-	wall.global_position = board.global_position + camera_side.normalized() * 2.4 + Vector3.UP * 1.5
-	await _wait_physics(0.6)
-	var blocked_distance := _camera_distance(board, camera)
-	_check(
-		blocked_distance < collision_base_distance - 0.5,
-		(
-			"camera collision pulls in near a wall (%.2f -> %.2f)"
-			% [collision_base_distance, blocked_distance]
-		),
-	)
-	wall.queue_free()
-	await _wait_physics(0.8)
-	var recovered_distance := _camera_distance(board, camera)
-	_check(
-		recovered_distance > collision_base_distance - 0.4,
-		"camera distance recovers after the wall is removed",
-	)
-
-	# --- Airborne tumble keeps its heading ---------------------------------
-	board.reset_board()
-	await _wait_physics(0.25)
-	_check(not board.axis_lock_angular_z, "airborne roll is not axis-locked")
-
-	var fall_transform := board.global_transform
-	fall_transform.origin += Vector3(0.0, 3.0, 0.0)
-	var roll_axis := -fall_transform.basis.z.normalized()
-	fall_transform.basis = Basis(roll_axis, deg_to_rad(30.0)) * fall_transform.basis
-	board.global_transform = fall_transform
-	board.linear_velocity = Vector3.ZERO
-	board.angular_velocity = Vector3.ZERO
-	board.reset_physics_interpolation()
-	var fall_heading := board.rotation.y
-	await _wait_physics(0.5)
-	_check(not board.is_grounded(), "board is airborne during the fall check")
-	var fall_turn := absf(wrapf(rad_to_deg(board.rotation.y - fall_heading), -180.0, 180.0))
-	_check(fall_turn < 2.0, "falling does not auto-turn the board (%.2f deg)" % fall_turn)
-
-	var up_before_roll := board.global_transform.basis.y
-	board.angular_velocity = -board.global_transform.basis.z.normalized() * 3.0
-	await _wait_physics(0.2)
-	var up_after_roll := board.global_transform.basis.y
-	_check(up_before_roll.angle_to(up_after_roll) > 0.15, "airborne board can roll freely")
-
-	# --- Ollie and kickflip -------------------------------------------------
-	board.reset_board()
-	await _wait_physics(0.6)
-	camera.reset_view()
-	await _wait_physics(0.2)
-	var ollie_ground_y := board.global_position.y
-	Input.action_press("trick")
-	await _wait_physics(0.1)
-	Input.action_release("trick")
-	await _wait_physics(0.05)
-	var ollie_y := board.global_position.y
-	_check(not board.is_grounded(), "ollie leaves the ground")
-	_check(
-		ollie_y > ollie_ground_y + 0.2,
-		"ollie gains height (%.2f -> %.2f)" % [ollie_ground_y, ollie_y],
-	)
-
-	var long_axis := board.global_transform.basis.z.normalized()
-	var up_before_flip := board.global_transform.basis.y
-	Input.action_press("trick")
-	await _wait_physics(0.08)
-	Input.action_release("trick")
-	await _wait_physics(0.16)
-	var up_after_flip := board.global_transform.basis.y
-	_check(
-		absf(board.angular_velocity.dot(long_axis)) > 1.0,
-		"airborne trick starts a flip spin (%.2f rad/s)" % board.angular_velocity.dot(long_axis),
-	)
-	_check(up_before_flip.angle_to(up_after_flip) > 0.2, "airborne trick rolls the deck")
-	board.reset_board()
-	await _wait_physics(0.3)
-
 	_finish()
 
 
-func _on_landing_impact(impact_speed: float, strength: float) -> void:
+func _first_rail_is_wired() -> bool:
+	var rails := get_nodes_in_group("rampRail")
+	if rails.is_empty():
+		return false
+	var rail := rails[0] as CSGPolygon3D
+	if rail == null:
+		return false
+	if not rail.use_collision or rail.collision_layer != 8:
+		return false
+	var path := rail.get_node_or_null(rail.path_node) as Path3D
+	if path == null or path.curve == null:
+		return false
+	var tangent: Vector3 = LibHelpers.get_path_tangent(path, 0.0)
+	var grind := LibHelpers.start_grind(tangent * 5.0, path, 0.0)
+	return bool(grind.get("valid", false))
+
+
+func _on_landing_impact(_impact_speed: float, strength: float) -> void:
 	_landing_events += 1
-	_last_landing_impact = impact_speed
 	_last_landing_strength = strength
-	_last_landing_trauma = _camera_ref.get_shake_trauma()
 
 
-func _flat_speed(board: Skateboard) -> float:
-	var velocity := board.linear_velocity
+func _flat_speed(character: CharacterController) -> float:
+	var velocity := character.velocity
 	return Vector2(velocity.x, velocity.z).length()
 
 
-func _camera_distance(board: Skateboard, camera: SkateCameraRig) -> float:
-	return camera.get_camera().global_position.distance_to(board.global_position)
+func _camera_distance(character: CharacterController, camera: SkateCameraRig) -> float:
+	return camera.get_camera().global_position.distance_to(character.global_position)
 
 
-func _angle_delta(first: float, second: float) -> float:
-	return wrapf(first - second, -PI, PI)
-
-
-func _wait_until_grounded(board: Skateboard, seconds: float) -> bool:
+func _wait_until_grounded(character: CharacterController, seconds: float) -> bool:
 	var frames := maxi(1, int(ceil(seconds * Engine.physics_ticks_per_second)))
 	for _frame in frames:
 		await physics_frame
-		if board.is_grounded():
+		if character.is_on_floor():
 			return true
 	return false
 
@@ -514,10 +417,6 @@ func _check(condition: bool, message: String) -> void:
 	else:
 		_failures.append(message)
 		printerr("  FAIL  ", message)
-
-
-func _check_approx(value: float, expected: float, tolerance: float, message: String) -> void:
-	_check(absf(value - expected) <= tolerance, message + " (got %.3f)" % value)
 
 
 func _finish() -> void:

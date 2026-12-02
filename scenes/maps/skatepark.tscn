@@ -43,5 +43,5 @@ position = Vector3(-27, 0, -3)
 position = Vector3(30, 0.02, 0)
 
 [node name="SpawnPoint" type="Marker3D" parent="." groups=["board_spawn"]]
-position = Vector3(2.5, 0.12, -38)
+position = Vector3(2.5, 0.02, -38)
 rotation_degrees = Vector3(0, 180, 0)

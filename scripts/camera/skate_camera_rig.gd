@@ -321,8 +321,7 @@ func _update_speed_distance(delta: float) -> void:
 
 func _update_landing(delta: float) -> void:
 	var grounded := _target_is_grounded()
-	var body := _target as RigidBody3D
-	var vertical_speed := body.linear_velocity.y if body != null else 0.0
+	var vertical_speed := _target_velocity().y
 
 	if not grounded:
 		_last_air_vertical_speed = minf(_last_air_vertical_speed, vertical_speed)
@@ -485,22 +484,26 @@ func _register_tap(position: Vector2) -> void:
 
 
 func _travel_heading() -> float:
-	var body := _target as RigidBody3D
-	if body != null:
-		var velocity := body.linear_velocity
-		var flat_velocity := Vector3(velocity.x, 0.0, velocity.z)
-		var speed := flat_velocity.length()
-		if speed >= heading_velocity_min_speed:
-			var forward := -_target.global_transform.basis.z
-			forward.y = 0.0
-			if flat_velocity.dot(forward) > 0.15 * speed:
-				var direction := flat_velocity / speed
-				return atan2(-direction.x, -direction.z)
+	var velocity := _target_velocity()
+	var flat_velocity := Vector3(velocity.x, 0.0, velocity.z)
+	var speed := flat_velocity.length()
+	if speed >= heading_velocity_min_speed:
+		var forward := -_target.global_transform.basis.z
+		if _target is CharacterBody3D:
+			forward = -forward
+		forward.y = 0.0
+		if flat_velocity.dot(forward) > 0.15 * speed:
+			var direction := flat_velocity / speed
+			return atan2(-direction.x, -direction.z)
 	return _heading_from_target()
 
 
 func _heading_from_target() -> float:
+	# The ported skater travels along +basis.z, while the old board travelled
+	# along -basis.z. Convert both to the "behind the rider" heading.
 	var back := _target.get_global_transform_interpolated().basis.z
+	if _target is CharacterBody3D:
+		back = -back
 	back.y = 0.0
 	if back.length_squared() < 0.0001:
 		return _heading
@@ -524,11 +527,22 @@ func _can_auto_recenter() -> bool:
 
 
 func _flat_speed() -> float:
-	var body := _target as RigidBody3D
-	if body == null:
-		return 0.0
-	var velocity := body.linear_velocity
+	var velocity := _target_velocity()
 	return Vector2(velocity.x, velocity.z).length()
+
+
+## Works with the old RigidBody3D board, the ported CharacterBody3D skater, or
+## any target that exposes `get_linear_velocity()`.
+func _target_velocity() -> Vector3:
+	if not is_instance_valid(_target):
+		return Vector3.ZERO
+	if _target is CharacterBody3D:
+		return (_target as CharacterBody3D).velocity
+	if _target is RigidBody3D:
+		return (_target as RigidBody3D).linear_velocity
+	if _target.has_method("get_linear_velocity"):
+		return _target.call("get_linear_velocity") as Vector3
+	return Vector3.ZERO
 
 
 func _default_pitch() -> float:
