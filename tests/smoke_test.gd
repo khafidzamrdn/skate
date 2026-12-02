@@ -12,6 +12,11 @@ const SPAWN_POSITION := Vector3(0.0, 0.12, 0.0)
 
 var _checks := 0
 var _failures: Array[String] = []
+var _landing_events := 0
+var _last_landing_strength := 0.0
+var _last_landing_impact := 0.0
+var _last_landing_trauma := 0.0
+var _camera_ref: SkateCameraRig
 
 
 func _initialize() -> void:
@@ -27,17 +32,32 @@ func _run() -> void:
 
 	var main := packed.instantiate()
 	root.add_child(main)
-	await _wait_physics(0.7)
+	await _wait_physics(0.9)
 
 	var board := main.get_node_or_null("Skateboard") as Skateboard
-	var camera := main.get_node_or_null("TestArena/Camera3D") as FollowCamera
+	var camera := main.get_node_or_null("CameraRig") as SkateCameraRig
 	var skater := main.get_node_or_null("Skateboard/SkaterMount/Skater") as SkaterRig
 	_check(board != null, "skateboard node exists")
-	_check(camera != null, "follow camera exists")
+	_check(camera != null, "skate camera rig exists")
 	_check(skater != null, "skater rig is mounted")
 	if board == null or camera == null or skater == null:
 		_finish()
 		return
+
+	_camera_ref = camera
+	camera.landing_impact.connect(_on_landing_impact)
+	var pcam := camera.get_phantom_camera()
+	_check(pcam != null, "phantom camera node exists")
+	_check(camera.is_phantom_ready(), "phantom third-person cast is ready")
+	_check(
+		pcam.follow_mode == PhantomCamera3D.FollowMode.THIRD_PERSON,
+		"phantom uses third-person follow"
+	)
+	_check(pcam.follow_target == board, "phantom follows the skateboard")
+	_check(pcam.look_at_target == board, "phantom keeps the skateboard in view")
+	_check(pcam.collision_mask != 0, "camera collision mask is enabled")
+	_check(pcam.shape != null, "camera collision shape is assigned")
+	_check(pcam.follow_lookahead and pcam.look_at_lookahead, "momentum look-ahead is enabled")
 
 	# --- Spawn and four-wheel ground detection -----------------------------
 	var rays := board.get_ground_rays()
@@ -49,6 +69,16 @@ func _run() -> void:
 	)
 	_check_approx(board.get_ground_normal().y, 1.0, 0.08, "flat ground normal points up")
 	_check(_camera_distance(board, camera) < 8.0, "camera follows from a sane distance")
+	_check(
+		camera.get_camera().is_position_in_frustum(board.global_position),
+		"board is visible from the camera",
+	)
+	_check(
+		camera.get_camera().is_position_in_frustum(skater.global_position),
+		"rider is visible from the camera",
+	)
+	var rest_offset := camera.get_camera().global_position - board.global_position
+	_check(rest_offset.z > 0.5, "camera sits behind the board at rest")
 
 	# --- Push builds forward momentum --------------------------------------
 	Input.action_press("push")
@@ -99,6 +129,7 @@ func _run() -> void:
 	Input.action_press("push")
 	await _wait_physics(0.3)
 	var position_before_pause := board.global_position
+	var camera_position_before_pause := camera.get_camera().global_position
 	main.call("_toggle_pause")
 	_check(paused, "pause action pauses the scene tree")
 	_check(main.get_node("HUD/PauseLabel").visible, "pause overlay is visible")
@@ -106,6 +137,10 @@ func _run() -> void:
 	await _wait_process(0.4)
 	_check(
 		board.global_position.distance_to(position_before_pause) < 0.01, "paused board stops moving"
+	)
+	_check(
+		camera.get_camera().global_position.distance_to(camera_position_before_pause) < 0.01,
+		"paused camera stops moving",
 	)
 	main.call("_toggle_pause")
 	Input.action_release("push")
@@ -117,7 +152,7 @@ func _run() -> void:
 	var mount := board.get_node("SkaterMount") as Node3D
 	_check(
 		skater.global_position.distance_to(mount.global_position) < 0.05,
-		"rider stays attached to the board mount"
+		"rider stays attached to the board mount",
 	)
 
 	# --- Camera orbit and zoom controls ------------------------------------
@@ -127,7 +162,7 @@ func _run() -> void:
 	camera.zoom_by(-1.5)
 	_check(
 		camera.get_zoom_distance() < distance_before_zoom + 0.01,
-		"camera zoom can push the view back in"
+		"camera zoom can push the view back in",
 	)
 	camera.set_zoom_distance(100.0)
 	_check(camera.get_zoom_distance() <= camera.max_distance, "camera zoom is clamped at max")
@@ -145,7 +180,7 @@ func _run() -> void:
 	_check(is_zero_approx(camera.get_orbit_yaw()), "camera reset recenters the orbit")
 	_check(
 		absf(camera.get_zoom_distance() - camera.follow_distance) < 0.01,
-		"camera reset restores the default zoom"
+		"camera reset restores the default zoom",
 	)
 
 	# --- Camera returns to default while moving ----------------------------
@@ -156,14 +191,14 @@ func _run() -> void:
 	_check(absf(camera.get_orbit_yaw()) > 0.5, "manual orbit offsets the camera")
 	_check(
 		_flat_speed(board) >= camera.auto_recenter_min_speed,
-		"board moves fast enough for auto-recenter"
+		"board moves fast enough for auto-recenter",
 	)
 	await _wait_physics(camera.auto_recenter_delay + 1.2)
 	Input.action_release("push")
 	_check(absf(camera.get_orbit_yaw()) < 0.12, "camera returns behind the board while moving")
 	_check(
 		absf(camera.get_pitch() - deg_to_rad(camera.default_pitch_degrees)) < deg_to_rad(5.0),
-		"camera pitch returns to default while moving"
+		"camera pitch returns to default while moving",
 	)
 
 	# --- Manual orbit stays while the board is idle ------------------------
@@ -173,6 +208,173 @@ func _run() -> void:
 	camera.orbit_by(0.7, 0.0)
 	await _wait_physics(camera.auto_recenter_delay + 1.0)
 	_check(absf(camera.get_orbit_yaw()) > 0.5, "manual orbit stays while the board is idle")
+
+	# --- Speed-based distance and heading follow ---------------------------
+	board.reset_board()
+	await _wait_physics(0.5)
+	camera.reset_view()
+	await _wait_physics(0.2)
+	var idle_effective := camera.get_effective_distance()
+	var idle_distance := _camera_distance(board, camera)
+	var straight_heading := board.rotation.y
+
+	Input.action_press("push")
+	await _wait_physics(1.4)
+	var fast_speed := _flat_speed(board)
+	var fast_speed_distance := camera.get_speed_distance()
+	var fast_effective := camera.get_effective_distance()
+	var fast_distance := _camera_distance(board, camera)
+	_check(fast_speed > 4.0, "board reaches cruising speed (%.2f m/s)" % fast_speed)
+	_check(fast_speed_distance > 0.25, "camera adds distance at speed")
+	_check(
+		fast_effective > idle_effective + 0.2,
+		(
+			"effective camera distance grows with speed (%.2f -> %.2f)"
+			% [idle_effective, fast_effective]
+		),
+	)
+	_check(
+		fast_distance > idle_distance + 0.1,
+		"camera physically pulls back at speed (%.2f -> %.2f)" % [idle_distance, fast_distance],
+	)
+	_check(
+		absf(_angle_delta(camera.get_heading(), straight_heading)) < deg_to_rad(25.0),
+		"camera heading follows straight travel",
+	)
+
+	# --- Camera follows left and right turns ------------------------------
+	Input.action_press("steer_left")
+	await _wait_physics(0.8)
+	Input.action_release("steer_left")
+	var left_heading := board.rotation.y
+	_check(
+		absf(_angle_delta(left_heading, straight_heading)) > deg_to_rad(15.0),
+		"board turns left",
+	)
+	_check(
+		absf(_angle_delta(camera.get_heading(), left_heading)) < deg_to_rad(35.0),
+		"camera heading follows a left turn",
+	)
+
+	Input.action_press("steer_right")
+	await _wait_physics(1.2)
+	Input.action_release("steer_right")
+	Input.action_release("push")
+	var right_heading := board.rotation.y
+	_check(
+		absf(_angle_delta(right_heading, left_heading)) > deg_to_rad(15.0),
+		"board turns right",
+	)
+	_check(
+		absf(_angle_delta(camera.get_heading(), right_heading)) < deg_to_rad(35.0),
+		"camera heading follows a right turn",
+	)
+
+	# --- Jump follow -------------------------------------------------------
+	board.reset_board()
+	await _wait_physics(0.5)
+	camera.reset_view()
+	await _wait_physics(0.2)
+	var jump_base_cam_y := camera.get_camera().global_position.y
+	var jump_transform := board.global_transform
+	jump_transform.origin += Vector3(0.0, 2.5, 0.0)
+	board.global_transform = jump_transform
+	board.linear_velocity = Vector3.ZERO
+	board.angular_velocity = Vector3.ZERO
+	board.reset_physics_interpolation()
+	await _wait_physics(0.35)
+	_check(not board.is_grounded(), "board is airborne for the jump camera check")
+	var jump_cam_y := camera.get_camera().global_position.y
+	_check(
+		jump_cam_y > jump_base_cam_y + 0.5,
+		"camera follows the jump upward (%.2f -> %.2f)" % [jump_base_cam_y, jump_cam_y],
+	)
+	_check(
+		camera.get_camera().is_position_in_frustum(board.global_position),
+		"board stays in view during the jump",
+	)
+
+	# --- Hard landing shake and recovery ----------------------------------
+	var landing_transform := board.global_transform
+	landing_transform.origin = Vector3(0.0, 0.7, 0.0)
+	landing_transform.basis = Basis.IDENTITY
+	board.global_transform = landing_transform
+	board.linear_velocity = Vector3(0.0, -8.0, 0.0)
+	board.angular_velocity = Vector3.ZERO
+	board.reset_physics_interpolation()
+	var landed := await _wait_until_grounded(board, 1.5)
+	_check(landed, "board lands after the hard drop")
+	await _wait_process(0.1)
+	_check(_landing_events > 0, "hard landing emits an impact event")
+	_check(_last_landing_strength > 0.0, "landing impact strength is positive")
+	_check(
+		_last_landing_trauma > 0.05,
+		(
+			"hard landing starts camera shake (impact %.2f, strength %.2f, trauma %.2f)"
+			% [_last_landing_impact, _last_landing_strength, _last_landing_trauma]
+		),
+	)
+	_check(camera.get_landing_recovery() > 0.0, "hard landing adds camera recovery")
+	await _wait_process(1.5)
+	_check(camera.get_shake_trauma() < 0.05, "camera shake decays after landing")
+	_check(camera.get_landing_recovery() < 0.02, "landing recovery eases out")
+
+	# --- Sudden stop -------------------------------------------------------
+	board.reset_board()
+	await _wait_physics(0.5)
+	camera.reset_view()
+	Input.action_press("push")
+	await _wait_physics(1.4)
+	Input.action_release("push")
+	var stop_fast_speed := _flat_speed(board)
+	var stop_fast_distance := camera.get_effective_distance()
+	Input.action_press("brake")
+	await _wait_physics(0.9)
+	Input.action_release("brake")
+	await _wait_physics(0.6)
+	var stop_speed := _flat_speed(board)
+	var stop_distance := camera.get_effective_distance()
+	_check(stop_fast_speed > 4.0, "board is fast before the sudden stop")
+	_check(stop_speed < 1.5, "braking brings the board to a near stop (%.2f m/s)" % stop_speed)
+	_check(
+		stop_distance < stop_fast_distance - 0.2,
+		(
+			"camera eases back in after a sudden stop (%.2f -> %.2f)"
+			% [stop_fast_distance, stop_distance]
+		),
+	)
+	_check(stop_distance >= camera.min_distance - 0.01, "camera distance stays above the minimum")
+
+	# --- Camera collision --------------------------------------------------
+	board.reset_board()
+	await _wait_physics(0.5)
+	camera.reset_view()
+	await _wait_physics(0.3)
+	var collision_base_distance := _camera_distance(board, camera)
+	var wall := StaticBody3D.new()
+	var wall_shape := CollisionShape3D.new()
+	var wall_box := BoxShape3D.new()
+	wall_box.size = Vector3(4.0, 4.0, 0.4)
+	wall_shape.shape = wall_box
+	wall.add_child(wall_shape)
+	main.add_child(wall)
+	wall.global_position = board.global_position + Vector3(0.0, 1.5, 2.4)
+	await _wait_physics(0.6)
+	var blocked_distance := _camera_distance(board, camera)
+	_check(
+		blocked_distance < collision_base_distance - 0.5,
+		(
+			"camera collision pulls in near a wall (%.2f -> %.2f)"
+			% [collision_base_distance, blocked_distance]
+		),
+	)
+	wall.queue_free()
+	await _wait_physics(0.8)
+	var recovered_distance := _camera_distance(board, camera)
+	_check(
+		recovered_distance > collision_base_distance - 0.4,
+		"camera distance recovers after the wall is removed",
+	)
 
 	# --- Airborne tumble keeps its heading ---------------------------------
 	board.reset_board()
@@ -202,13 +404,33 @@ func _run() -> void:
 	_finish()
 
 
+func _on_landing_impact(impact_speed: float, strength: float) -> void:
+	_landing_events += 1
+	_last_landing_impact = impact_speed
+	_last_landing_strength = strength
+	_last_landing_trauma = _camera_ref.get_shake_trauma()
+
+
 func _flat_speed(board: Skateboard) -> float:
 	var velocity := board.linear_velocity
 	return Vector2(velocity.x, velocity.z).length()
 
 
-func _camera_distance(board: Skateboard, camera: FollowCamera) -> float:
-	return camera.global_position.distance_to(board.global_position)
+func _camera_distance(board: Skateboard, camera: SkateCameraRig) -> float:
+	return camera.get_camera().global_position.distance_to(board.global_position)
+
+
+func _angle_delta(first: float, second: float) -> float:
+	return wrapf(first - second, -PI, PI)
+
+
+func _wait_until_grounded(board: Skateboard, seconds: float) -> bool:
+	var frames := maxi(1, int(ceil(seconds * Engine.physics_ticks_per_second)))
+	for _frame in frames:
+		await physics_frame
+		if board.is_grounded():
+			return true
+	return false
 
 
 func _wait_physics(seconds: float) -> void:

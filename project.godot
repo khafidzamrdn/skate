@@ -11,11 +11,19 @@ config_version=5
 [application]
 
 config/name="Skateboard Simulator"
-config/description="Phase 3 prototype: physics, dynamic orbit camera, mobile controls, reset/pause, and Android CI."
-config/version="0.4.1"
+config/description="Phase 3 prototype: physics, Phantom Camera third-person rig, mobile controls, reset/pause, and Android CI."
+config/version="0.4.2"
 run/main_scene="res://scenes/main.tscn"
 config/features=PackedStringArray("4.7", "Mobile")
 config/icon="res://icon.svg"
+
+[autoload]
+
+PhantomCameraManager="*res://addons/phantom_camera/scripts/managers/phantom_camera_manager.gd"
+
+[editor_plugins]
+
+enabled=PackedStringArray("res://addons/phantom_camera/plugin.cfg")
 
 [display]
 

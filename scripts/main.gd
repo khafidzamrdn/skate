@@ -3,7 +3,7 @@ extends Node3D
 ## Phase 3 entry point: wires camera, debug HUD, touch controls, skater lean,
 ## reset, and pause handling.
 
-@onready var camera: FollowCamera = $TestArena/Camera3D
+@onready var camera: SkateCameraRig = $CameraRig
 @onready var skateboard: Skateboard = $Skateboard
 @onready var skater: SkaterRig = $Skateboard/SkaterMount/Skater
 @onready var debug_label: Label = $HUD/DebugLabel

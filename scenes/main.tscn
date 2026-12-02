@@ -1,9 +1,10 @@
-[gd_scene load_steps=5 format=3]
+[gd_scene load_steps=6 format=3]
 
 [ext_resource type="Script" path="res://scripts/main.gd" id="1_main"]
 [ext_resource type="PackedScene" path="res://scenes/environment/test_arena.tscn" id="2_arena"]
 [ext_resource type="PackedScene" path="res://scenes/characters/skater.tscn" id="3_skater"]
 [ext_resource type="PackedScene" path="res://scenes/skateboard/skateboard.tscn" id="4_board"]
+[ext_resource type="PackedScene" path="res://scenes/camera/skate_camera_rig.tscn" id="5_camera"]
 
 [node name="Main" type="Node3D"]
 process_mode = 3
@@ -18,6 +19,9 @@ position = Vector3(0, 0.12, 0)
 
 [node name="Skater" parent="Skateboard/SkaterMount" instance=ExtResource("3_skater")]
 rotation_degrees = Vector3(0, -90, 0)
+
+[node name="CameraRig" parent="." instance=ExtResource("5_camera")]
+process_mode = 1
 
 [node name="HUD" type="CanvasLayer" parent="."]
 

@@ -1,13 +1,13 @@
 # Skateboard Simulator — Phase 3
 
-Versi saat ini: **0.4.1**
+Versi saat ini: **0.4.2**
 
 Prototype game skateboard 3D untuk Android menggunakan **Godot 4** dan **GDScript**.
 Phase 1 membangun karakter, skateboard, dan arena. Phase 2 menambahkan fisika
 gerak, steering, momentum, pengereman, roda berputar, kamera follow, dan kontrol
 layar sentuh. Phase 3 menambahkan deteksi tanah empat roda, physics interpolation,
-fisika jatuh yang natural, kamera orbit dinamis, reset, pause, serta pipeline
-build APK di GitHub Actions.
+fisika jatuh yang natural, kamera third-person berbasis **Phantom Camera v0.12**,
+reset, pause, serta pipeline build APK di GitHub Actions.
 
 Belum ada trik (ollie, kickflip, grind) atau sistem skor.
 
@@ -21,9 +21,15 @@ Belum ada trik (ollie, kickflip, grind) atau sistem skor.
 - [x] Karakter terkunci di atas deck dan ikut orientasi board.
 - [x] Pose riding dinamis: badan miring saat belok dan menyesuaikan akselerasi.
 - [x] Jatuh natural: board bebas roll/tumble di udara tanpa berubah heading sendiri.
-- [x] Kamera third-person orbit di `_process` dengan transform interpolasi.
+- [x] CameraRig terpisah berbasis Phantom Camera v0.12: follow, look-at, collision, dan shake.
+- [x] Follow dinamis berdasarkan posisi dan kecepatan, plus look-ahead momentum.
+- [x] Jarak kamera membesar saat cepat dan mengecil saat berhenti.
+- [x] Heading halus mengikuti arah perjalanan, dibekukan saat airborne.
+- [x] Jump follow dengan damping vertikal dan landing recovery yang halus.
+- [x] Shake ringan saat landing keras, dengan trauma yang mereda otomatis.
 - [x] Kamera semi-dinamis: kembali ke belakang board saat berjalan, tetap bisa diputar saat diam.
 - [x] Zoom kamera (scroll/pinch) dan putar sudut pandang (drag), plus double-tap reset.
+- [x] Kamera collision agar tidak menembus lantai, ramp, atau dinding arena.
 - [x] Input abstraction untuk keyboard dan tombol sentuh.
 - [x] HUD debug: kecepatan, arah, kontak roda, dan rotasi board.
 - [x] Arena 60×60 m dengan ramp landai dan curb pembatas.
@@ -84,9 +90,15 @@ dikendalikan lewat script agar terasa arcade-realistic:
 - **Roda** hanya visual: rotasi dihitung dari kecepatan maju / radius roda.
 - **Physics interpolation** aktif dengan timestep tetap 60 Hz, sehingga gerak
   board tetap halus di layar 90/120 Hz tanpa menaikkan beban fisika.
-- **Kamera** berjalan di `_process` dan membaca transform interpolasi board,
-  bukan transform fisika mentah. Heading kamera ikut board saat grounded dan
-  dibekukan saat airborne agar tumble tidak memutar layar.
+- **Kamera** memakai **Phantom Camera v0.12** untuk follow, look-at, collision,
+  dan noise/shake. `SkateCameraRig` menambahkan logika skateboard di atasnya dan
+  membaca transform interpolasi board, bukan transform fisika mentah.
+- **Heading kamera** mengikuti arah perjalanan saat grounded, lalu dibekukan
+  saat airborne agar tumble tidak memutar layar.
+- **Jarak dinamis**: kamera menarik diri saat kecepatan naik dan kembali dekat
+  saat board melambat atau berhenti mendadak.
+- **Landing**: hard landing memicu shake ringan dan recovery jarak yang mereda
+  otomatis. Lompatan diikuti dengan damping vertikal agar tidak terasa kaku.
 - **Kamera semi-dinamis**: setelah pemain memutar kamera, tampilan bertahan
   selama board diam. Saat board berjalan di atas kecepatan minimum, kamera
   menunggu jeda singkat lalu perlahan kembali ke belakang board dan pitch awal.
@@ -109,44 +121,68 @@ Parameter utama ada di `Skateboard` (Inspector):
 | `air_angular_damp` | 0.08 | Redaman rotasi saat di udara |
 | `landing_spin_absorb` | 0.45 | Fraksi spin yang hilang saat mendarat |
 
-Parameter kamera ada di `TestArena/Camera3D` (script `FollowCamera`):
+Parameter kamera ada di `CameraRig` (script `SkateCameraRig`):
 
 | Parameter | Default | Fungsi |
 | --- | --- | --- |
-| `follow_distance` | 4.6 m | Jarak orbit default |
+| `follow_distance` | 4.8 m | Jarak orbit default |
 | `min_distance` / `max_distance` | 2.2 / 9.0 m | Batas zoom in/out |
-| `default_pitch_degrees` | 26° | Sudut elevasi awal |
-| `min_pitch_degrees` / `max_pitch_degrees` | -8° / 70° | Batas putaran vertikal |
-| `heading_smooth` | 4.0 | Kecepatan kamera mengikuti heading board |
+| `follow_height` | 0.95 m | Titik orbit di atas board |
+| `look_height` | 0.85 m | Titik yang dijaga di tengah layar |
+| `horizontal_damping` / `vertical_damping` | 0.10 / 0.17 s | Damping follow Phantom |
+| `heading_smooth` | 4.0 | Kecepatan heading mengikuti arah gerak |
+| `follow_lookahead_time` | 0.12 s | Look-ahead posisi dari kecepatan |
+| `look_at_lookahead_time` | 0.10 s | Look-ahead titik pandang |
+| `speed_distance_gain` | 1.1 m | Tambahan jarak pada kecepatan puncak |
+| `speed_distance_max` | 8.5 m/s | Kecepatan normalisasi jarak |
+| `default_pitch_degrees` | 24° | Sudut elevasi awal |
+| `min_pitch_degrees` / `max_pitch_degrees` | -6° / 68° | Batas putaran vertikal |
+| `hard_landing_speed` | 4.5 m/s | Ambang landing keras untuk shake |
+| `shake_strength` / `shake_decay` | 0.8 / 1.8 | Kekuatan dan redaman shake |
 | `auto_recenter` | true | Aktifkan kembali otomatis saat berjalan |
 | `auto_recenter_delay` | 1.2 s | Jeda sebelum kamera kembali |
-| `auto_recenter_smooth` | 2.2 | Kecepatan kamera kembali ke default |
 | `auto_recenter_min_speed` | 0.7 m/s | Kecepatan minimum untuk recenter |
-| `auto_recenter_pitch` | true | Ikut mengembalikan pitch ke default |
 | `mouse_orbit_sensitivity` | 0.007 | Sensitivitas drag mouse |
 | `touch_orbit_sensitivity` | 0.01 | Sensitivitas geser satu jari |
 
 API kamera yang berguna: `zoom_by()`, `set_zoom_distance()`, `orbit_by()`,
-`reset_view()`, `get_zoom_distance()`, `get_orbit_yaw()`, dan `get_pitch()`.
+`reset_view()`, `snap_to_target()`, `get_zoom_distance()`, `get_orbit_yaw()`,
+`get_pitch()`, `get_effective_distance()`, `get_shake_trauma()`, dan
+`get_phantom_camera()`.
+
+Sinyal `landing_impact(impact_speed, strength)` dipancarkan setiap kali board
+mendarat cukup keras, sehingga efek lain (audio, partikel) bisa ditambahkan
+tanpa mengubah rig.
+
+### Phantom Camera
+
+Rig memakai [Phantom Camera](https://github.com/ramokz/phantom-camera) **v0.12**
+(tag `v0.12`, commit `0094dde`, lisensi MIT) yang disalin ke
+`addons/phantom_camera/`. Folder contoh addon dihapus agar build Android tetap
+ringan. Addon terdaftar sebagai autoload `PhantomCameraManager` dan editor plugin
+di `project.godot`. Phantom menangani follow third-person, collision ShapeCast3D,
+look-at, dan noise; `SkateCameraRig` mengatur parameter dan perilaku skateboard.
 
 ## Struktur Project
 
 ```text
 res://
-├── project.godot                  # input actions, physics, mobile renderer
+├── project.godot                  # input actions, physics, Phantom autoload/plugin
 ├── export_presets.cfg             # preset export Android debug
 ├── .github/workflows/ci.yml       # test + build APK di GitHub Actions
+├── addons/phantom_camera/         # Phantom Camera v0.12 (MIT, tanpa contoh)
 ├── tests/smoke_test.gd            # smoke test headless (exit code 1 jika gagal)
 ├── scenes/
-│   ├── main.tscn                  # arena + board + skater + HUD/touch controls
+│   ├── main.tscn                  # arena + board + skater + CameraRig + HUD
+│   ├── camera/skate_camera_rig.tscn # Camera3D + PhantomCameraHost + PhantomCamera3D
 │   ├── characters/skater.tscn     # mannequin modular Phase 1
 │   ├── skateboard/skateboard.tscn # RigidBody3D, deck, truck, 4 roda + 4 ray
-│   └── environment/test_arena.tscn# lantai 60×60, ramp, cahaya, kamera
+│   └── environment/test_arena.tscn# lantai 60×60, ramp, cahaya
 ├── scripts/
 │   ├── main.gd                    # wiring kamera, HUD, tombol, reset, pause
+│   ├── camera/skate_camera_rig.gd # logika kamera skateboard di atas Phantom
 │   ├── character/skater_rig.gd    # joint rig + pose riding
-│   ├── skateboard/skateboard.gd   # fisika, steering, roda, ground rays, debug
-│   └── environment/follow_camera.gd
+│   └── skateboard/skateboard.gd   # fisika, steering, roda, ground rays, debug
 ├── materials/                     # 7 material polos
 └── assets/                        # disiapkan untuk fase berikutnya
 ```
@@ -155,13 +191,17 @@ res://
 
 ```text
 Main
-├── TestArena (floor, ramp, sun, Camera3D)
+├── TestArena (floor, ramp, sun)
 ├── Skateboard (RigidBody3D)
 │   ├── CollisionShape3D
 │   ├── GroundRays (FrontLeft, FrontRight, BackLeft, BackRight)
 │   ├── SkaterMount (Marker3D)
 │   │   └── Skater
 │   ├── Deck / Trucks / Wheels
+├── CameraRig (Node3D, SkateCameraRig)
+│   ├── Camera3D
+│   │   └── PhantomCameraHost
+│   └── PhantomCamera3D (dipindah ke ShapeCast3D saat runtime)
 └── HUD (Title, Hint, DebugLabel, PauseLabel, Controls)
 ```
 
@@ -198,7 +238,8 @@ godot --headless --path . --script res://tests/smoke_test.gd
 
 Test akan keluar dengan kode `1` jika ada yang gagal. Cakupannya:
 
-- Main scene, board, kamera, dan rider berhasil dimuat.
+- Main scene, board, CameraRig, Phantom Camera, dan rider berhasil dimuat.
+- Phantom memakai third-person follow, target board, collision, dan look-ahead.
 - Empat ray tanah aktif dan keempat roda menyentuh lantai.
 - Push menambah kecepatan, batas kecepatan dipatuhi, dan arah maju benar.
 - Coasting melambat tetapi mempertahankan momentum.
@@ -210,20 +251,32 @@ Test akan keluar dengan kode `1` jika ada yang gagal. Cakupannya:
 - Orbit kamera mengubah yaw/pitch dan bisa dikembalikan ke belakang board.
 - Kamera kembali otomatis ke belakang board saat berjalan, tetapi orbit manual
   tetap bertahan saat board diam.
+- Skenario idle, pelan, cepat, belok kiri/kanan, lompat, mendarat, dan berhenti
+  mendadak diperiksa langsung terhadap posisi/heading kamera.
+- Jarak kamera membesar saat cepat dan mengecil setelah berhenti.
+- Kamera mengikuti lompatan dan tetap menjaga board di frustum.
+- Hard landing memancarkan `landing_impact`, memulai shake, lalu mereda.
+- Kamera collision menarik diri di dekat dinding dan pulih setelah dinding hilang.
 - Board yang jatuh tidak terkunci roll dan tidak berubah heading sendiri.
 
 Validasi lokal dengan **Godot 4.7.2** (Linux/Termux): import bersih, `gdlint`
-bersih, `gdformat --check` bersih, dan 46/46 smoke check lulus. Hasil numerik
+bersih, `gdformat --check` bersih, dan **83/83** smoke check lulus. Hasil numerik
 utama:
 
 ```text
-speed after push:   5.17 m/s
-speed after coast:  4.69 m/s   (0,6 detik tanpa input)
-heading delta:      52.9°      (0,8 detik belok)
-grounded wheels:    4/4
-ground normal Y:    1.000
-fall heading turn:  0.00°      (0,5 detik di udara)
-camera distance:    < 8 m setelah reset
+speed after push:    5.17 m/s
+speed after coast:   4.69 m/s   (0,6 detik tanpa input)
+heading delta:       52.9°      (0,8 detik belok)
+cruise speed:        6.11 m/s
+effective distance:  4.80 -> 5.53 m  (diam -> cepat)
+camera distance:     5.26 -> 6.01 m  (diam -> cepat)
+jump camera Y:       3.00 -> 5.01 m
+collision distance:  5.26 -> 2.92 m  (dekat dinding)
+hard landing impact: 8.47 m/s
+shake trauma:        0.58
+grounded wheels:     4/4
+ground normal Y:     1.000
+fall heading turn:   0.00°      (0,5 detik di udara)
 ```
 
 ## Build Android lewat GitHub Actions
@@ -265,12 +318,12 @@ Cara membuat rilis:
 
 ```bash
 # versi diambil dari tag, version code diambil dari nomor run Actions
-git tag v0.4.1
-git push origin v0.4.1
+git tag v0.4.2
+git push origin v0.4.2
 ```
 
 Workflow juga bisa dijalankan manual dari tab **Actions → Release → Run
-workflow**, dengan mengisi tag misalnya `v0.4.1`. Langkahnya:
+workflow**, dengan mengisi tag misalnya `v0.4.2`. Langkahnya:
 
 1. Decode keystore dari secret.
 2. Isi konfigurasi signing dan versi ke `export_presets.cfg` hanya di runner.

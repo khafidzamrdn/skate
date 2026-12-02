@@ -1,0 +1,35 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://scripts/camera/skate_camera_rig.gd" id="1_rig"]
+[ext_resource type="Script" path="res://addons/phantom_camera/scripts/phantom_camera_host/phantom_camera_host.gd" id="2_host"]
+[ext_resource type="Script" path="res://addons/phantom_camera/scripts/phantom_camera/phantom_camera_3d.gd" id="3_pcam"]
+
+[node name="SkateCameraRig" type="Node3D"]
+script = ExtResource("1_rig")
+
+[node name="Camera3D" type="Camera3D" parent="."]
+current = true
+fov = 62.0
+near = 0.05
+far = 500.0
+
+[node name="PhantomCameraHost" type="Node" parent="Camera3D"]
+process_priority = 300
+process_physics_priority = 300
+script = ExtResource("2_host")
+
+[node name="PhantomCamera3D" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 0.913545, 0.406737, 0, -0.406737, 0.913545, 0, 0, 0)
+script = ExtResource("3_pcam")
+priority = 10
+follow_mode = 6
+follow_offset = Vector3(0, 0.95, 0)
+follow_damping = true
+follow_lookahead = true
+look_at_mode = 2
+look_at_offset = Vector3(0, 0.85, 0)
+look_at_damping = true
+look_at_lookahead = true
+spring_length = 4.8
+collision_mask = 1
+margin = 0.02

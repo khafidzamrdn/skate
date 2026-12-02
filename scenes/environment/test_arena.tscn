@@ -1,6 +1,5 @@
-[gd_scene load_steps=14 format=3]
+[gd_scene load_steps=13 format=3]
 
-[ext_resource type="Script" path="res://scripts/environment/follow_camera.gd" id="1_camera"]
 [ext_resource type="StandardMaterial3D" path="res://materials/concrete_floor.tres" id="2_concrete"]
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_floor"]
@@ -121,9 +120,3 @@ shape = SubResource("BoxShape3D_ramp")
 [node name="MeshInstance3D" type="MeshInstance3D" parent="Ramp"]
 mesh = SubResource("BoxMesh_ramp")
 material_override = ExtResource("2_concrete")
-
-[node name="Camera3D" type="Camera3D" parent="."]
-position = Vector3(0, 2.2, 4.5)
-current = true
-fov = 60.0
-script = ExtResource("1_camera")
