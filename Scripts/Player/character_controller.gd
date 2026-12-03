@@ -119,10 +119,10 @@ func _filter_ground_collisions(_raw : Array) -> Array:
 func set_char_up_direction() -> void:
 	if shape_col_ground:
 		var _normal : Vector3 = shape_col_ground[0].get("normal", last_up_dir)
-		if _normal.dot(up_direction) >= GlobalSettings.SHAPE_COL_DOT:
-			up_direction = _normal
-		else:
-			up_direction = last_up_dir
+		# Align up direction with ground normal for slope physics
+		up_direction = _normal
+		# Keep a small upright bias so the board doesn't tilt too much on flat
+		up_direction = up_direction.lerp(Vector3.UP, 0.2)
 	else:
 		up_direction = last_up_dir
 

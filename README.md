@@ -1,4 +1,4 @@
-# Skateboard Simulator — Sunset Plaza (0.7.1)
+# Skateboard Simulator — Sunset Plaza (0.7.3)
 
 Versi saat ini: **0.7.3**
 
