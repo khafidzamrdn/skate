@@ -1,6 +1,6 @@
-# Skateboard Simulator — Sunset Plaza (0.6.3)
+# Skateboard Simulator — Sunset Plaza (0.7.0)
 
-Versi saat ini: **0.6.3**
+Versi saat ini: **0.7.0**
 
 Prototype game skateboard 3D untuk Android menggunakan **Godot 4** dan **GDScript**.
 Peta **Sunset Plaza** dipertahankan, tetapi karakter manusia sudah **dihapus
@@ -29,13 +29,31 @@ pause, dan pipeline build APK Android tetap dikelola oleh project ini.
 - Collider peta dikelompokkan menjadi `floor`, `wall`, dan `pipe` agar controller
   bisa membedakan permukaan.
 - Kamera, tombol mobile, debug HUD, reset, dan pause diadaptasi ke API skater baru.
-- Smoke test ditulis ulang untuk fisika baru: **96 check**.
+- Smoke test ditulis ulang untuk fisika baru: **107 check**.
 - Layar loading dengan progress bar panjang dan persentase, plus splash screen
   yang tampil saat engine masih boot (0.6.1).
 - Karakter manusia dihapus total (0.6.3): mesh tubuh, pakaian, sepatu, rambut,
   helm, dan kacamata tidak lagi ada di scene maupun di GLB. Tekstur, material,
   dan file mesh manusia juga dihapus dari project. Yang tersisa hanya
   `char_board`, skeleton, animasi, physical bone, fisika, dan ragdoll.
+
+## Perubahan 0.7.0
+
+- Visual papan sekarang mengikuti `get_global_transform_interpolated()` milik
+  body, jadi papan dan kamera memakai jam interpolasi yang sama. Interpolasi
+  fisika pada `Character_Visual` dan `Skeleton3D` dimatikan agar tidak ada lag
+  ganda.
+- Probe ground memfilter collision dinding dan memilih normal terbaik, ditambah
+  coyote window `0.1` detik supaya state Ground/Air tidak berkedip di sambungan
+  atau tepi ramp.
+- Kendali gerak dirapikan: `Up` untuk dorong, `Down` untuk pengereman progresif,
+  rolling friction saat meluncur, dan kecepatan maju di-clamp ke `max_vel`.
+- Collider utama diganti box sesuai footprint papan (`0.2 × 0.12 × 0.78 m`),
+  Area3D rail dan ShapeCast depan diperkecil agar tidak menyentuh objek jauh.
+- Kontak visual papan dikompensasi saat grounded, dan blend animasi
+  `GroundBreak` dibatasi agar tail tidak menembus tanah saat mengerem.
+- Smoke test bertambah menjadi **107 check**, termasuk sinkronisasi visual,
+  bentuk collider, dan pengereman.
 
 ## Status
 
@@ -472,12 +490,12 @@ Cara membuat rilis:
 
 ```bash
 # versi diambil dari tag, version code diambil dari nomor run Actions
-git tag v0.6.3
-git push origin v0.6.3
+git tag v0.7.0
+git push origin v0.7.0
 ```
 
 Workflow juga bisa dijalankan manual dari tab **Actions → Release → Run
-workflow**, dengan mengisi tag misalnya `v0.6.3`. Langkahnya:
+workflow**, dengan mengisi tag misalnya `v0.7.0`. Langkahnya:
 
 1. Decode keystore dari secret.
 2. Isi konfigurasi signing dan versi ke `export_presets.cfg` hanya di runner.
@@ -519,7 +537,7 @@ dipotong dari repo tersebut.
 Phantom Camera memakai lisensi MIT dari
 [`ramokz/phantom-camera`](https://github.com/ramokz/phantom-camera).
 
-## Batasan 0.6.3
+## Batasan 0.7.0
 
 - Tidak ada karakter manusia dan tidak akan ada kustomisasi karakter; game
   memang dirancang sebagai permainan papan.

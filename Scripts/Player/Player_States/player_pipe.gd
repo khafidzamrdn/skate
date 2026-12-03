@@ -29,11 +29,10 @@ func _pipesnap_check() -> bool:
 		return true
 	return false
 
-func _ground_check() -> void:
+func _ground_check(_delta: float) -> void:
 	if ctrl.shape_col_ground:
-		var _coll_info = ctrl.shape_col_ground[0].collider
-		var _coll_normal = ctrl.shape_col_ground[0].normal
-		if _coll_info.is_in_group('floor'):
+		var _coll_info = ctrl.shape_col_ground[0].get("collider")
+		if _coll_info != null and _coll_info.is_in_group('floor'):
 			transitioned.emit(self, "Player_Ground")
 			return
 	else:

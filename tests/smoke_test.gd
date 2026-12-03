@@ -98,6 +98,30 @@ func _run() -> void:
 		"board customization data is available",
 	)
 
+	# --- Board collider shape ---------------------------------------------
+	var body_collider := character.get_node_or_null("CollisionShape3D") as CollisionShape3D
+	_check(
+		body_collider != null and body_collider.shape is BoxShape3D,
+		"board uses a board-shaped box collider",
+	)
+	if body_collider != null and body_collider.shape is BoxShape3D:
+		var board_box := body_collider.shape as BoxShape3D
+		_check(
+			board_box.size.z > 0.7 and board_box.size.x < 0.3 and board_box.size.y < 0.2,
+			"board collider matches the board footprint",
+		)
+	var rail_area_collider := character.get_node_or_null("Area3D/CollisionShape3D") as CollisionShape3D
+	_check(
+		rail_area_collider != null and rail_area_collider.shape is CapsuleShape3D,
+		"rail detection has a collision shape",
+	)
+	if rail_area_collider != null and rail_area_collider.shape is CapsuleShape3D:
+		var rail_capsule := rail_area_collider.shape as CapsuleShape3D
+		_check(
+			rail_capsule.radius <= 0.25 and rail_capsule.height <= 1.1,
+			"rail detection stays close to the board",
+		)
+
 	# --- Input map ---------------------------------------------------------
 	for action in REQUIRED_ACTIONS:
 		_check(InputMap.has_action(action), "input action '%s' is registered" % action)
@@ -186,6 +210,26 @@ func _run() -> void:
 		"pushing enters the ground state"
 	)
 
+	# --- Visual follows the same interpolated clock as the camera ---------
+	var visual := main.get_node_or_null("Player/Character_Visual") as Node3D
+	var animation := main.get_node_or_null("Player/Systems/Char_Animation") as CharacterAnimation
+	await _wait_process(0.05)
+	_check(animation != null, "board animation node is available")
+	if visual != null and animation != null:
+		_check(
+			visual.global_position.distance_to(animation.last_visual_target) < 0.001,
+			"board visual applies the synchronized target",
+		)
+		_check(
+			animation.last_visual_target.distance_to(character.global_position) > 0.002,
+			"board visual uses the interpolated clock, not the raw physics position",
+		)
+		var interpolated_origin := character.get_global_transform_interpolated().origin
+		_check(
+			visual.global_position.distance_to(interpolated_origin) < 0.05,
+			"board visual follows the interpolated body",
+		)
+
 	# --- Coasting keeps momentum ------------------------------------------
 	var speed_before_coast := _flat_speed(character)
 	await _wait_physics(0.4)
@@ -197,6 +241,24 @@ func _run() -> void:
 			% [speed_before_coast, speed_after_coast]
 		)
 	)
+
+	# --- Braking is progressive and keeps the board above the ground ------
+	var speed_before_brake := _flat_speed(character)
+	Input.action_press("Down")
+	await _wait_physics(0.25)
+	var speed_after_brake := _flat_speed(character)
+	_check(speed_after_brake < speed_before_brake, "braking slows the board")
+	_check(
+		speed_after_brake > speed_before_brake * 0.1,
+		"braking is progressive, not instant",
+	)
+	if animation != null:
+		var board_bounds := animation.get_board_world_aabb()
+		_check(
+			board_bounds.position.y >= character.global_position.y - 0.01,
+			"board stays above the ground while braking",
+		)
+	Input.action_release("Down")
 
 	# --- Steering changes heading -----------------------------------------
 	var heading_before := character.rotation.y
@@ -314,9 +376,12 @@ func _run() -> void:
 	)
 
 	# --- Camera returns to default while moving ----------------------------
+	main.call("_reset_player")
+	await _wait_physics(0.4)
 	camera.reset_view()
 	Input.action_press("Up")
-	await _wait_physics(1.0)
+	await _wait_physics(0.6)
+	Input.action_release("Up")
 	camera.orbit_by(0.8, 0.2)
 	_check(absf(camera.get_orbit_yaw()) > 0.5, "manual orbit offsets the camera")
 	_check(
@@ -324,7 +389,6 @@ func _run() -> void:
 		"skater moves fast enough for auto-recenter",
 	)
 	await _wait_physics(camera.auto_recenter_delay + 1.4)
-	Input.action_release("Up")
 	_check(absf(camera.get_orbit_yaw()) < 0.12, "camera returns behind the skater while moving")
 	_check(
 		absf(camera.get_pitch() - deg_to_rad(camera.default_pitch_degrees)) < deg_to_rad(5.0),

@@ -25,17 +25,14 @@
 [ext_resource type="Script" uid="uid://b57jry454yhg6" path="res://Scripts/Player/Player_States/player_fall.gd" id="21_w6p7y"]
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_3a2dr"]
-radius = 0.5996094
-height = 1.9125488
+radius = 0.2
+height = 1.0
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_ijhcx"]
 
-[sub_resource type="SphereShape3D" id="SphereShape3D_12ptb"]
-radius = 0.2
-
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_12ptb"]
-radius = 0.25
-height = 1.5
+radius = 0.18
+height = 0.7
 
 [sub_resource type="SphereShape3D" id="SphereShape3D_6m2el"]
 margin = 0.01
@@ -47,6 +44,9 @@ height = 0.30371094
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_12ptb"]
 size = Vector3(0.76171875, 0.18969727, 0.12719727)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_board"]
+size = Vector3(0.2, 0.12, 0.78)
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_euix3"]
 radius = 0.08886719
@@ -278,7 +278,7 @@ collision_layer = 8
 collision_mask = 8
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="Character/Area3D"]
-transform = Transform3D(1, 0, 0, 0, -4.37114e-08, -1, 0, 1, -4.37114e-08, 0, 0.044620886, 0.17333478)
+transform = Transform3D(1, 0, 0, 0, -4.37114e-08, -1, 0, 1, -4.37114e-08, 0, 0.12, 0)
 shape = SubResource("CapsuleShape3D_3a2dr")
 
 [node name="Area3DRBD" type="Area3D" parent="Character"]
@@ -290,11 +290,11 @@ transform = Transform3D(1, 0, 0, 0, 1, -1.0658141e-14, 0, 1.0658141e-14, 1, 0, 0
 shape = SubResource("CapsuleShape3D_ijhcx")
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="Character"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.2, 0)
-shape = SubResource("SphereShape3D_12ptb")
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.06, 0)
+shape = SubResource("BoxShape3D_board")
 
 [node name="ShapeCast3D" type="ShapeCast3D" parent="Character"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.9, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.45, 0)
 shape = SubResource("CapsuleShape3D_12ptb")
 target_position = Vector3(0, 0, 0)
 max_results = 8

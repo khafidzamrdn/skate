@@ -56,6 +56,7 @@ func init_player():
 	
 func set_start_transform(_transform : Transform3D):
 	global_transform = _transform
+	reset_physics_interpolation()
 	last_ground_transform = _transform
 	last_up_dir = Vector3.UP
 	Camera_Pos.global_position = global_position
@@ -71,7 +72,6 @@ func get_linear_velocity() -> Vector3:
 
 func _process(delta: float) -> void:
 	Char_Statemachine.process(delta)
-	Char_Animation.set_vis_transform(self, delta, GlobalSettings.INTERP_SPEED)
 
 func _physics_process(delta):
 	Camera_Pos.global_position = Camera_Pos.position.lerp(global_position, delta * 10)
@@ -93,30 +93,36 @@ func surface_check(is_air : bool = true, is_grind : bool = false) -> void:
 	else:
 		_forward_dir = LibHelpers.horizontal_velocity(velocity).normalized() * _move_clamp
 
-	if Char_Input.can_jump():
-		var ray_dist : float = (GlobalSettings.RAY_GROUND_DIST if (is_air) else GlobalSettings.RAY_GROUND_AIR_DIST)
-		if is_grind:
-			Shape_Cast_Ground.target_position = to_local(position -basis.y * ray_dist + basis.z * 2.0)
-		else:
-			Shape_Cast_Ground.target_position = to_local(position -basis.y * ray_dist)
-		shape_col_ground = Shape_Cast_Ground.collision_result
-		if shape_col_ground:
-			var _col_normal = shape_col_ground[0].normal
-			var _dot = _col_normal.dot(up_direction)
-			if shape_col_ground[0].collider.is_in_group("wall") or _dot < GlobalSettings.SHAPE_COL_DOT:
-				shape_col_ground = []
+	var ray_dist : float = (GlobalSettings.RAY_GROUND_AIR_DIST if is_air else GlobalSettings.RAY_GROUND_DIST)
+	if is_grind:
+		Shape_Cast_Ground.target_position = to_local(position -basis.y * ray_dist + basis.z * 2.0)
 	else:
-		shape_col_ground = []
+		Shape_Cast_Ground.target_position = to_local(position -basis.y * ray_dist)
+	shape_col_ground = _filter_ground_collisions(Shape_Cast_Ground.collision_result)
 	Shape_Cast.target_position = to_local(position + _forward_dir * GlobalSettings.SHAPE_CAST_OFFSET_MULTIPLIER)
 	shape_col_fwd = Shape_Cast.collision_result
 
+func _filter_ground_collisions(_raw : Array) -> Array:
+	var _valid : Array = []
+	for _col in _raw:
+		var _collider = _col.get("collider")
+		if _collider == null or _collider.is_in_group("wall"):
+			continue
+		var _normal : Vector3 = _col.get("normal", Vector3.UP)
+		if _normal.dot(up_direction) < GlobalSettings.SHAPE_COL_DOT:
+			continue
+		_valid.append(_col)
+	if _valid.size() > 1:
+		_valid.sort_custom(func(_a, _b): return _a.get("normal", Vector3.UP).dot(up_direction) > _b.get("normal", Vector3.UP).dot(up_direction))
+	return _valid
+
 func set_char_up_direction() -> void:
 	if shape_col_ground:
-		if shape_col_ground[0].collider.is_in_group("wall"):
-			return
-		var _normal = shape_col_ground[0].normal
-		#if _normal.dot(up_direction) > 0.95: # sanity check to prevent jittering
-		up_direction = _normal
+		var _normal : Vector3 = shape_col_ground[0].get("normal", last_up_dir)
+		if _normal.dot(up_direction) >= GlobalSettings.SHAPE_COL_DOT:
+			up_direction = _normal
+		else:
+			up_direction = last_up_dir
 	else:
 		up_direction = last_up_dir
 
@@ -133,6 +139,7 @@ func _reset_player(_transform : Transform3D) -> void:
 	velocity = Vector3.ZERO
 	last_vel = Vector3.ZERO
 	global_transform = _transform
+	reset_physics_interpolation()
 	xform = _transform
 	Camera_Pos.global_position = _transform.origin
 	balance_angle = 0.0

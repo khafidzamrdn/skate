@@ -1,6 +1,6 @@
 extends CharacterState
 
-const SURFACE_TIMER_DELAY : float = 0.1
+const SURFACE_TIMER_DELAY : float = 0.08
 var surface_timer : float
 
 func enter():
@@ -37,8 +37,8 @@ func _air_movement(_delta) -> void:
 	
 func _ground_check() -> void:
 	if ctrl.shape_col_ground:
-		var _coll_info = ctrl.shape_col_ground[0].collider
-		if _coll_info.is_in_group("wall"):
+		var _coll_info = ctrl.shape_col_ground[0].get("collider")
+		if _coll_info == null or _coll_info.is_in_group("wall"):
 			return
 		
 		if fall.get_fall_landed_perpendicular(ctrl.xform, ctrl.velocity, ctrl.up_direction):
