@@ -65,13 +65,13 @@ func _run() -> void:
 	_camera_ref = camera
 	camera.landing_impact.connect(_on_landing_impact)
 
-	# --- Board-only presentation ------------------------------------------
+	# --- Board-only player ------------------------------------------------
 	var skeleton := player.get_node_or_null("Character_Visual/Char_Skeleton/Skeleton3D")
-	_check(skeleton != null, "character skeleton exists")
+	_check(skeleton != null, "board skeleton exists")
 	if skeleton != null:
 		var board_mesh := skeleton.get_node_or_null("char_board") as MeshInstance3D
 		_check(board_mesh != null and board_mesh.visible, "skateboard mesh stays visible")
-		var humanoid_hidden := true
+		var humanoid_removed := true
 		for mesh_name in [
 			"char_body",
 			"char_top",
@@ -81,10 +81,22 @@ func _run() -> void:
 			"char_helmet",
 			"char_headwear",
 		]:
-			var mesh := skeleton.get_node_or_null(mesh_name) as MeshInstance3D
-			if mesh != null and mesh.visible:
-				humanoid_hidden = false
-		_check(humanoid_hidden, "humanoid meshes are hidden")
+			if skeleton.get_node_or_null(mesh_name) != null:
+				humanoid_removed = false
+		_check(humanoid_removed, "humanoid meshes are removed from the player")
+	_check(
+		not FileAccess.file_exists("res://Assets/Characters/Textures/Body/T_male_mask.png"),
+		"human body textures are removed",
+	)
+	_check(
+		not FileAccess.file_exists("res://Assets/Characters/Textures/Clothes/T_hoodie_mask.png"),
+		"human clothing textures are removed",
+	)
+	var customization_manager := root.get_node_or_null("CustomizationManager")
+	_check(
+		customization_manager != null and customization_manager.board_data is BoardData,
+		"board customization data is available",
+	)
 
 	# --- Input map ---------------------------------------------------------
 	for action in REQUIRED_ACTIONS:

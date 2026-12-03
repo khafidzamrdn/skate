@@ -1,11 +1,10 @@
-[gd_scene load_steps=78 format=3 uid="uid://d2nejhxrsjjgk"]
+[gd_scene load_steps=77 format=3 uid="uid://d2nejhxrsjjgk"]
 
 [ext_resource type="Script" uid="uid://cplfljpkpqfeq" path="res://Scripts/Player/character_init.gd" id="1_4pbxa"]
 [ext_resource type="Script" uid="uid://mb0rtkjq1w6v" path="res://Scripts/Player/character_controller.gd" id="1_5mxk1"]
 [ext_resource type="PackedScene" uid="uid://dn0qnb0q164ex" path="res://Assets/Characters/Meshes/SK_char.glb" id="2_et04f"]
 [ext_resource type="Resource" uid="uid://c2lkksbixifnl" path="res://Scripts/Settings/player_settings_default.tres" id="3_12ptb"]
-[ext_resource type="Material" uid="uid://c30kou2tte4x3" path="res://Assets/Characters/Materials/M_hair_messy.tres" id="3_fcng2"]
-[ext_resource type="Script" uid="uid://ttim5fheld44" path="res://Scripts/Player/character_customization.gd" id="3_wydvi"]
+[ext_resource type="Script" path="res://Scripts/Player/board_customization.gd" id="3_wydvi"]
 [ext_resource type="Script" uid="uid://c40755apkstd3" path="res://Scripts/Player/character_animation.gd" id="4_y7t1c"]
 [ext_resource type="Script" uid="uid://ng4n4r581ipy" path="res://Scripts/Player/character_ragdoll.gd" id="5_4fh7w"]
 [ext_resource type="Script" uid="uid://c5e6diayl6i64" path="res://Scripts/Player/character_tricks.gd" id="5_q5hbr"]
@@ -402,9 +401,6 @@ bones/29/scale = Vector3(1.0019484, 0.99900377, 0.9990783)
 bones/30/position = Vector3(2.0078623e-09, 0.14281817, 2.3383098e-08)
 bones/30/rotation = Quaternion(-0.0003688624, 0.9692952, -0.24589463, -0.0016087162)
 bones/30/scale = Vector3(1, 1.0000142, 0.9999942)
-
-[node name="char_hair" parent="Character_Visual/Char_Skeleton/Skeleton3D" index="3"]
-surface_material_override/0 = ExtResource("3_fcng2")
 
 [node name="PhysicalBoneSimulator3D" type="PhysicalBoneSimulator3D" parent="Character_Visual/Char_Skeleton/Skeleton3D" index="8"]
 active = false
@@ -2051,7 +2047,7 @@ script = ExtResource("5_q5hbr")
 [node name="Char_Input" type="Node" parent="Systems"]
 script = ExtResource("6_w775p")
 
-[node name="Char_Customization" type="Node" parent="Systems"]
+[node name="Board_Customization" type="Node" parent="Systems"]
 script = ExtResource("3_wydvi")
 
 [node name="Char_Statemachine" type="Node" parent="Systems" node_paths=PackedStringArray("initial_state")]

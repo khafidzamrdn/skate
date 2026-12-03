@@ -46,9 +46,9 @@ func _process(delta: float) -> void:
 			if ratio < 0.01:
 				hint_label.text = "Menyiapkan Sunset Plaza..."
 			elif ratio < 0.85:
-				hint_label.text = "Memuat papan, skater, dan taman..."
+				hint_label.text = "Memuat papan dan taman..."
 			else:
-				hint_label.text = "Menyelesaikan tekstur dan animasi..."
+				hint_label.text = "Menyelesaikan tekstur papan dan animasi..."
 		ResourceLoader.THREAD_LOAD_LOADED:
 			_set_progress(1.0)
 			hint_label.text = "Siap! Masuk ke Sunset Plaza..."

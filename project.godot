@@ -12,7 +12,7 @@ config_version=5
 
 config/name="Skateboard Simulator"
 config/description="Board-only Sunset Plaza skatepark with the ride physics, tricks, animation, and ragdoll from 3deric/godot-skateboarding-game, plus a Phantom Camera third-person rig, mobile controls, loading screen, reset/pause, and Android CI."
-config/version="0.6.2"
+config/version="0.6.3"
 run/main_scene="res://scenes/loading.tscn"
 config/features=PackedStringArray("4.7", "Mobile")
 config/icon="res://icon.svg"

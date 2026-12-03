@@ -11,7 +11,6 @@ var _spawn_transform := Transform3D.IDENTITY
 @onready var camera: SkateCameraRig = $CameraRig
 @onready var player: Player = $Player
 @onready var character: CharacterController = $Player/Character
-@onready var customization: CharacterCustomization = $Player/Systems/Char_Customization
 @onready var skatepark: SkateparkMap = $Skatepark
 @onready var debug_label: Label = $HUD/DebugLabel
 @onready var pause_label: Label = $HUD/PauseLabel
@@ -34,9 +33,6 @@ func _ready() -> void:
 	# Build the state machine, then snap the skater to the Sunset Plaza spawn.
 	player.init_level(_spawn_transform, true)
 	player.init()
-	# Board-only presentation: keep the physics, tricks, and board mesh, but
-	# hide the humanoid so the camera stays focused on the skating.
-	customization.set_character_hidden(true)
 	character.Char_Statemachine.set_force_state("Player_Reset")
 
 	camera.set_target(character)

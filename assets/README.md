@@ -11,5 +11,6 @@ Ketiga file peta berasal dari
 (`Copyright (c) 2024 Eric Schubert`, MIT). Collider dan rail dibangun saat
 runtime oleh `scripts/map/skatepark_map.gd`.
 
-Aset karakter, animasi, dan UI dari repo yang sama ada di `Assets/Characters/`
-dan `Assets/UI/`; lihat `README.md` bagian **Kredit dan Lisensi**.
+Aset papan, animasi skeleton, dan UI dari repo yang sama ada di
+`Assets/Characters/` dan `Assets/UI/`; lihat `README.md` bagian
+**Kredit dan Lisensi**.

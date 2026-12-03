@@ -1,13 +1,14 @@
-# Skateboard Simulator — Sunset Plaza (0.6.2)
+# Skateboard Simulator — Sunset Plaza (0.6.3)
 
-Versi saat ini: **0.6.2**
+Versi saat ini: **0.6.3**
 
 Prototype game skateboard 3D untuk Android menggunakan **Godot 4** dan **GDScript**.
-Peta **Sunset Plaza** dipertahankan, tetapi seluruh karakter dan fisika papan kini
-memakai player subsystem dari
+Peta **Sunset Plaza** dipertahankan, tetapi karakter manusia sudah **dihapus
+total**; yang bermain dan tampil hanya papan skateboard. Fisika papan memakai
+player subsystem dari
 [`3deric/godot-skateboarding-game`](https://github.com/3deric/godot-skateboarding-game)
 (MIT, `Copyright (c) 2024 Eric Schubert`): `CharacterBody3D` dengan state machine,
-tricks, grind, animasi skeleton, ragdoll, dan kustomisasi karakter.
+tricks, grind, animasi skeleton, dan ragdoll.
 
 Kamera third-person berbasis **Phantom Camera v0.12**, HUD, tombol sentuh, reset,
 pause, dan pipeline build APK Android tetap dikelola oleh project ini.
@@ -21,18 +22,20 @@ pause, dan pipeline build APK Android tetap dikelola oleh project ini.
   `Player_Pipesnap`, dan `Player_Manual`.
 - Ollie, kickflip/heelflip, grab, grind, lip stall, combo, dan skor memakai
   implementasi asli repo tersebut.
-- Animasi skeleton, ragdoll saat jatuh, serta kustomisasi pakaian/warna ikut
-  diporting ke `Assets/Characters/` dan `Scripts/Player/`.
+- Animasi skeleton, ragdoll saat jatuh, serta kustomisasi papan ikut diporting
+  ke `Assets/Characters/` dan `Scripts/Player/`.
 - Rail `_Rail_*` dari peta sekarang punya collision layer 8 dan grup `rampRail`,
   sehingga bisa dipakai untuk grind.
 - Collider peta dikelompokkan menjadi `floor`, `wall`, dan `pipe` agar controller
   bisa membedakan permukaan.
 - Kamera, tombol mobile, debug HUD, reset, dan pause diadaptasi ke API skater baru.
-- Smoke test ditulis ulang untuk fisika baru: **90 check**.
+- Smoke test ditulis ulang untuk fisika baru: **96 check**.
 - Layar loading dengan progress bar panjang dan persentase, plus splash screen
   yang tampil saat engine masih boot (0.6.1).
-- Mode papan saja (0.6.2): mesh manusia disembunyikan, hanya papan yang tampil.
-  Kamera diturunkan dan didekatkan agar papan menjadi fokus utama.
+- Karakter manusia dihapus total (0.6.3): mesh tubuh, pakaian, sepatu, rambut,
+  helm, dan kacamata tidak lagi ada di scene maupun di GLB. Tekstur, material,
+  dan file mesh manusia juga dihapus dari project. Yang tersisa hanya
+  `char_board`, skeleton, animasi, physical bone, fisika, dan ragdoll.
 
 ## Status
 
@@ -43,10 +46,10 @@ pause, dan pipeline build APK Android tetap dikelola oleh project ini.
 - [x] Flip dan grab di udara, termasuk pemilihan trick dari input buffer.
 - [x] Grind dan lip stall pada rail `rampRail` serta pipa.
 - [x] Fall/ragdoll, reset otomatis ke ground terakhir, dan recovery.
-- [x] Animasi skeleton dan visual balance tetap aktif; mesh manusia
-  disembunyikan sehingga hanya papan yang tampil.
-- [x] Kustomisasi karakter (warna, decal, mesh) tersedia lewat autoload
-  `CustomizationManager`.
+- [x] Skeleton dan visual balance tetap aktif untuk menggerakkan papan; tidak
+  ada mesh manusia di scene.
+- [x] Kustomisasi papan (warna wheels/accent/metal dan decal) tersedia lewat
+  autoload `CustomizationManager` dan `BoardCustomization`.
 - [x] Peta modular **Sunset Plaza** 130×100 m dengan bowl, street section, pad,
   bank, dan dinding pembatas.
 - [x] Zona Bowlpark dan Warehouse dari repo yang sama, dengan collider trimesh
@@ -93,7 +96,7 @@ pertama, lalu memuat `scenes/main.tscn` di worker thread sambil menampilkan:
 
 - progress bar panjang (84% lebar layar) dengan animasi isi,
 - persentase besar di bawah bar,
-- status teks: menyiapkan, memuat papan/skater/taman, menyelesaikan tekstur,
+- status teks: menyiapkan, memuat papan dan taman, menyelesaikan tekstur,
   lalu siap masuk.
 
 Saat engine masih boot, splash screen `assets/loading_splash.png` tampil lebih
@@ -101,18 +104,27 @@ dulu. Setelah loading mencapai 100%, game baru berpindah ke Sunset Plaza.
 Pemuatan pertama setelah instalasi biasanya lebih lama karena APK harus
 diekstrak; peluncuran berikutnya lebih cepat.
 
-## Mode Papan Saja
+## Permainan Papan Tanpa Karakter
 
-Sejak 0.6.2, game berfokus pada papan. Semua mesh tubuh, pakaian, sepatu,
-rambut, helm, dan kacamata disembunyikan lewat
-`CharacterCustomization.set_character_hidden(true)` saat scene utama siap.
-Yang tetap tampil hanya `char_board`.
+Sejak 0.6.3, karakter manusia tidak ada lagi di project. Ini bukan sekadar
+menyembunyikan mesh:
 
-Yang tidak berubah:
+- GLB `SK_char.glb` dipangkas menjadi hanya `char_board`, skeleton, dan
+  animasi. Node `char_body`, `char_top`, `char_bottom`, `char_shoes`,
+  `char_hair`, `char_helmet`, dan `char_headwear` sudah tidak ada.
+- `CharacterCustomization` diganti dengan `BoardCustomization`; tidak ada lagi
+  kode body, pakaian, rambut, helm, atau kacamata.
+- Tekstur `Textures/Body`, `Textures/Clothes`, `Textures/Hair`, material manusia,
+  dan file mesh pakaian/rambut/tubuh dihapus. `Assets/Characters/` turun dari
+  sekitar 103 MB menjadi sekitar 13 MB.
+- Autoload `CustomizationManager` sekarang hanya menyimpan `BoardData`:
+  warna wheels, accent, metal, dan decal papan.
+
+Yang tetap dipertahankan:
 
 - `CharacterBody3D`, collision, dan seluruh fisika papan.
 - State machine, ollie, flip, grab, grind, lip, dan ragdoll.
-- Animasi papan dan rotasi trick (mesh papan tetap terikat ke skeleton).
+- Skeleton, physical bone, dan animasi yang menggerakkan papan.
 - HUD trick/combo/balance dan kontrol yang sama.
 
 Kamera juga disesuaikan agar papan berada di tengah layar: jarak default
@@ -282,7 +294,7 @@ res://
 │   ├── main.tscn                  # Skatepark + Player + CameraRig + HUD
 │   ├── maps/skatepark.tscn        # plaza, zona GLB, environment, sun, spawn
 │   ├── camera/skate_camera_rig.tscn # Camera3D + PhantomCameraHost + PhantomCamera3D
-│   ├── characters/player_character.tscn # skater lengkap (state machine, visual)
+│   ├── characters/player_character.tscn # papan + skeleton + state machine
 │   └── ui/ingame_hud.tscn         # trick/combo/balance overlay
 ├── scripts/
 │   ├── loading.gd                 # threaded load main scene + progress
@@ -294,14 +306,14 @@ res://
 │   ├── Tricks/                    # definisi trick (ollie, flip, grab, grind, lip)
 │   ├── UI/                        # ingame HUD, trick overlay, balance overlay
 │   ├── Settings/                  # player settings default
-│   ├── customization_manager.gd   # autoload kustomisasi karakter
+│   ├── customization_manager.gd   # autoload kustomisasi papan (BoardData)
 │   ├── character_states.gd        # autoload enum state
 │   ├── character_fall.gd          # logika fall/ragdoll
 │   ├── global_settings.gd         # konstanta fisika global
 │   ├── skate_trick.gd             # base class trick + skor
 │   └── skategame_helpers.gd       # helper physics/curve
 ├── Assets/
-│   ├── Characters/                # mesh, tekstur, material, animasi skater
+│   ├── Characters/                # papan, tekstur papan, animasi skeleton
 │   └── UI/                        # ikon input, balance view, layar fail
 ├── materials/                     # material plaza dan rail
 └── assets/
@@ -382,7 +394,9 @@ Test akan keluar dengan kode `1` jika ada yang gagal. Cakupannya:
 - Loading scene memuat progress bar + label persentase dan menjadi scene boot.
 - Loading scene benar-benar berpindah ke `Main` setelah selesai.
 - Main scene, player, `CharacterBody3D`, CameraRig, dan peta berhasil dimuat.
-- Mesh papan tetap terlihat, sedangkan seluruh mesh manusia tersembunyi.
+- Mesh papan tetap terlihat; node manusia sudah tidak ada di scene.
+- Tekstur tubuh/pakaian manusia dan data kustomisasi karakter sudah dihapus.
+- Autoload kustomisasi hanya menyediakan `BoardData`.
 - Semua input action baru (`Up`, `Down`, `Left`, `Right`, `Jump`, `Flip`,
   `Grind`, `Grab`, reset, pause) terdaftar.
 - Peta Sunset Plaza memuat zona Bowlpark/Street, spawn di grup `board_spawn`,
@@ -403,7 +417,7 @@ Test akan keluar dengan kode `1` jika ada yang gagal. Cakupannya:
   mereda.
 
 Validasi lokal dengan **Godot 4.7.2** (Linux/Termux): import bersih,
-**93/93** smoke check lulus, dan loading flow test lulus. Hasil numerik utama:
+**96/96** smoke check lulus, dan loading flow test lulus. Hasil numerik utama:
 
 ```text
 map colliders:       40
@@ -458,12 +472,12 @@ Cara membuat rilis:
 
 ```bash
 # versi diambil dari tag, version code diambil dari nomor run Actions
-git tag v0.6.2
-git push origin v0.6.2
+git tag v0.6.3
+git push origin v0.6.3
 ```
 
 Workflow juga bisa dijalankan manual dari tab **Actions → Release → Run
-workflow**, dengan mengisi tag misalnya `v0.6.2`. Langkahnya:
+workflow**, dengan mengisi tag misalnya `v0.6.3`. Langkahnya:
 
 1. Decode keystore dari secret.
 2. Isi konfigurasi signing dan versi ke `export_presets.cfg` hanya di runner.
@@ -486,7 +500,7 @@ tidak bisa ditimpa di perangkat.
 
 ## Kredit dan Lisensi
 
-Player subsystem, mesh/tekstur karakter, animasi, trick, dan zona peta berasal
+Player subsystem, mesh/tekstur papan, animasi, trick, dan zona peta berasal
 dari [`3deric/godot-skateboarding-game`](https://github.com/3deric/godot-skateboarding-game)
 dengan lisensi MIT:
 
@@ -505,12 +519,11 @@ dipotong dari repo tersebut.
 Phantom Camera memakai lisensi MIT dari
 [`ramokz/phantom-camera`](https://github.com/ramokz/phantom-camera).
 
-## Batasan 0.6.2
+## Batasan 0.6.3
 
-- Mode papan saja menyembunyikan mesh manusia, tetapi aset tekstur/pakaian
-  karakter masih ikut dimuat dan masuk APK. Kalau ukuran APK/loading ingin
-  dipangkas lagi, aset tubuh dan pakaian perlu dihapus dari project.
-- Belum ada menu utama, pemilihan level, atau layar kustomisasi karakter.
+- Tidak ada karakter manusia dan tidak akan ada kustomisasi karakter; game
+  memang dirancang sebagai permainan papan.
+- Belum ada menu utama atau pemilihan level.
 - Kustomisasi papan tersedia lewat API/autoload, belum lewat UI.
 - Skor dan combo tampil di HUD, tetapi belum disimpan atau dijadikan tantangan.
 - Reset masih manual; `Player_Fall` menangani keluar arena dan jatuh, tetapi
