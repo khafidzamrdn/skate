@@ -8,6 +8,7 @@ const GROUND_LOST_GRACE : float = 0.1
 
 var _ground_miss_timer : float = 0.0
 var _previous_push_action : float = 0.0
+var _previous_jump_action : float = 0.0
 
 func enter() -> void:
 	_ground_miss_timer = 0.0
@@ -53,6 +54,12 @@ func _ground_movement(_delta, store: bool = false) -> void:
 		ctrl.velocity.y = 1.5
 		# Set a timer so we don't register another push immediately
 		_ground_miss_timer = 0.2
+
+	if input.get_input_jump() and not _previous_jump_action and ctrl.is_on_floor() and _ground_miss_timer < 0.01:
+		# Ollie: transition to Ollie state for height control
+		_ground_miss_timer = 0.1
+		_previous_jump_action = 1.0
+		transitioned.emit(self, "Player_Ollie")
 
 	# Carving: when steering, lose some forward speed to simulate resistance.
 	# The stronger the steer input, the more speed is lost.
