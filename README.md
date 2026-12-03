@@ -1,6 +1,6 @@
-# Skateboard Simulator — Sunset Plaza (0.7.0)
+# Skateboard Simulator — Sunset Plaza (0.7.1)
 
-Versi saat ini: **0.7.0**
+Versi saat ini: **0.7.2**
 
 Prototype game skateboard 3D untuk Android menggunakan **Godot 4** dan **GDScript**.
 Peta **Sunset Plaza** dipertahankan, tetapi karakter manusia sudah **dihapus
@@ -37,7 +37,15 @@ pause, dan pipeline build APK Android tetap dikelola oleh project ini.
   dan file mesh manusia juga dihapus dari project. Yang tersisa hanya
   `char_board`, skeleton, animasi, physical bone, fisika, dan ragdoll.
 
-## Perubahan 0.7.0
+## Perubahan 0.7.2
+
+- Menambahkan mekanik "Push": mengextremkan board dengan menekan tombol Push
+  saat grounded untuk mendapatkan momentum awal.
+- Fisika tetap ditunjang 4 modifier dari 0.7.1: drag percepatan, schale penguraman,
+  rolling friction proporsional, dan carving.
+- Semua 107 check smoke test tetap lulus.
+
+## Perubahan 0.7.1
 
 - Visual papan sekarang mengikuti `get_global_transform_interpolated()` milik
   body, jadi papan dan kamera memakai jam interpolasi yang sama. Interpolasi
