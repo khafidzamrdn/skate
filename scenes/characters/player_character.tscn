@@ -2065,9 +2065,6 @@ script = ExtResource("12_j5y83")
 
 [node name="Player_Ground" type="Node" parent="Systems/Char_Statemachine"]
 script = ExtResource("13_ck4qn")
-[node name="Player_Ollie" type="Node" parent="Systems/Char_Statemachine"]
-script = ExtResource("Scripts/Player/Player_States/player_ollie.gd")
-
 [node name="Player_Lip" type="Node" parent="Systems/Char_Statemachine"]
 script = ExtResource("14_uchij")
 
