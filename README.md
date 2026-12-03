@@ -1,6 +1,6 @@
-# Skateboard Simulator — Sunset Plaza (0.7.3)
+# Skateboard Simulator — Sunset Plaza (0.7.4)
 
-Versi saat ini: **0.7.3**
+Versi saat ini: **0.7.4**
 
 Prototype game skateboard 3D untuk Android menggunakan **Godot 4** dan **GDScript**.
 Peta **Sunset Plaza** dipertahankan, tetapi karakter manusia sudah **dihapus
